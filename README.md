@@ -16,11 +16,18 @@ A website where each verb is performed, not just read. Doing the verb shows the 
 
 A single click waits about a quarter second to make sure it is not a double-click. Move the mouse away after clicking, scrolling or dragging to return to hover. Keys: Space/Enter clicks, Shift+Space/Enter double-clicks, arrows scroll and drag, `-` and `+` (or ctrl+wheel) pinch and stretch, Esc returns to hover.
 
+## Versions
+
+- `/` (root): the first build, one full-frame performing area.
+- `/v2/`: split in two halves. Left, all 251 verbs from the sheet (underlined ones can be performed; the one you are performing gets a black pill). Right, the same interactions as the root build.
+
 ## Files
 
 - `index.html` page and styles
 - `app.js` layout and interaction engine (fits justified text to the frame)
-- `data/verbs.js` verb data, generated from the New Verbs spreadsheet
+- `data/verbs.js` entries for the performable verbs, generated from the New Verbs spreadsheet
+- `data/all-verbs.js` every verb name in the sheet
+- `v2/` the split version (its own copy of the engine, scoped to the right column)
 - `scripts/export_verbs.py` regenerates the data
 
 ## Updating the data

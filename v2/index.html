@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- artifact:start -->
+<title>Verbs Split</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&family=Inter+Tight:wght@200..700&display=swap">
+<style>
+  /* Two halves: the full verb list on an orange ground, the performed verb on white.
+     Single light look by choice, so colors are set explicitly for every host theme. */
+  :root {
+    --orange: #ff8a4c;
+    --paper: #fafaf8;
+    --ink: #111110;
+    --mute: #707073;
+    --pill: #ffffff;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 14px rgb(0 0 0 / 0.08);
+    --list-font: "Familjen Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --font: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --bar: 64px;
+    color-scheme: light;
+  }
+
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--paper); color: var(--ink); }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; height: 100%; }
+  .col { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .col.list { background: var(--orange); }
+  .col.stage { background: var(--paper); }
+
+  .bar {
+    flex: none; height: var(--bar); box-sizing: border-box;
+    display: flex; align-items: center; gap: 8px;
+    padding-inline: max(14px, env(safe-area-inset-left, 0px)) 14px;
+  }
+  .col.stage .bar { padding-inline: 14px max(14px, env(safe-area-inset-right, 0px)); }
+  .pill {
+    flex: 1; height: 40px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding-inline: 18px; border-radius: 999px;
+    background: var(--pill); color: var(--ink); box-shadow: var(--shadow);
+    font: 500 21px/1 var(--list-font); text-transform: uppercase; letter-spacing: 0.01em;
+    white-space: nowrap; overflow: hidden;
+  }
+  .pill .count { font-variant-numeric: tabular-nums; color: var(--mute); }
+  .pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .scroll {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding: 8px max(14px, env(safe-area-inset-left, 0px)) 48px 14px;
+  }
+  .verbs {
+    margin: 0;
+    font: 400 clamp(26px, 3.1vw, 46px)/1.1 var(--list-font);
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+  .verbs .v { border-radius: 999px; transition: background-color 0.2s, color 0.2s, padding 0.2s; }
+  .verbs .v.live { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
+  .verbs .v.now {
+    background: var(--ink); color: var(--orange); text-decoration: none;
+    padding: 0.02em 0.32em 0.06em; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  }
+
+  /* The performing area fills everything under the bar. */
+  #frame {
+    position: relative; flex: 1; min-height: 0; overflow: hidden;
+    font-family: var(--font); color: var(--mute);
+    padding-inline: var(--pad, 12px);
+    touch-action: none; -webkit-user-select: none; user-select: none; cursor: default;
+  }
+  .track { will-change: transform; }
+  .line { display: flex; justify-content: space-between; align-items: center; white-space: nowrap; line-height: 1; }
+  .w {
+    --t: 0;
+    font-weight: calc(300 + 340 * var(--t));
+    color: color-mix(in oklab, var(--ink) calc(var(--t) * 100%), var(--mute));
+    letter-spacing: -0.01em;
+  }
+  .w.s { --t: 0.76; }
+  .enter .w { animation: arrive 0.32s ease-out both; animation-delay: calc(min(var(--i), 70) * 9ms); }
+  @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .enter .w { animation: none; }
+    .verbs .v { transition: none; }
+  }
+
+  /* Phones: list on top, performing area below. */
+  @media (max-width: 720px) {
+    :root { --bar: 56px; }
+    .split { grid-template-columns: 1fr; grid-template-rows: 38% 62%; }
+    .pill { font-size: 17px; height: 36px; }
+    .verbs { font-size: 22px; }
+  }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+<!-- artifact:end -->
+</head>
+<body>
+<!-- artifact:body -->
+<main class="split">
+  <section class="col list" aria-label="All verbs">
+    <header class="bar">
+      <div class="pill"><span>Verbs</span><span class="count" id="count"></span></div>
+    </header>
+    <div class="scroll">
+      <p class="verbs" id="verbs"></p>
+    </div>
+  </section>
+  <section class="col stage" aria-label="Perform a verb">
+    <header class="bar">
+      <div class="pill"><span id="current">Hover</span><span aria-hidden="true">&darr;</span></div>
+    </header>
+    <div id="frame" aria-hidden="true"></div>
+    <p id="live" class="sr-only" aria-live="polite"></p>
+  </section>
+</main>
+<script src="../data/verbs.js"></script>
+<script src="../data/all-verbs.js"></script>
+<script>
+  // Left column: every verb in the sheet. Verbs you can perform on the right are underlined;
+  // the one being performed right now gets a black pill.
+  (() => {
+    const names = window.ALL_VERBS || [];
+    const live = new Set((window.VERBS || []).map(v => v.word.toLowerCase()));
+    const list = document.getElementById("verbs");
+    const spans = new Map();
+    names.forEach((name, i) => {
+      const el = document.createElement("span");
+      el.className = "v" + (live.has(name.toLowerCase()) ? " live" : "");
+      el.textContent = name;
+      list.append(el, i < names.length - 1 ? ", " : ".");
+      spans.set(name.toLowerCase(), el);
+    });
+    document.getElementById("count").textContent = names.length;
+
+    const current = document.getElementById("current");
+    let now = null;
+    function mark(verb) {
+      if (now) now.classList.remove("now");
+      now = spans.get(verb) || null;
+      current.textContent = verb;
+      if (now) {
+        now.classList.add("now");
+        const box = list.parentElement, r = now.getBoundingClientRect(), b = box.getBoundingClientRect();
+        if (r.top < b.top || r.bottom > b.bottom) now.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }
+    document.getElementById("frame").addEventListener("verb", e => mark(e.detail));
+    mark("hover");
+  })();
+</script>
+<script src="app.js"></script>
+<!-- artifact:bodyend -->
+</body>
+</html>

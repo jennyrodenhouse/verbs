@@ -223,7 +223,8 @@
   function layoutZoom(animate) {
     const longest = Math.max(...zoomBase.map(tk => measure(tk.t, weightOf(tk))));
     const minFs = Math.min(zoomFs, 7);
-    const maxFs = Math.max(zoomFs, (INNER * 100) / longest);
+    // Stop just short of the longest word filling the line, so it always fits.
+    const maxFs = Math.max(zoomFs, ((INNER * 100) / longest) * 0.97);
     const fs = Math.max(minFs, Math.min(maxFs, zoomFs * zoomScale));
     zoomScale = fs / zoomFs;
     const rows = Math.max(1, Math.floor(H / (fs * LH)));
@@ -232,6 +233,7 @@
       stream = stream.concat(zoomBase);
       lines = breakLines(stream, fs, INNER) || [];
     }
+    if (!lines.length) lines = [zoomBase.slice(0, 1)];
     show([buildBlock(lines.slice(0, rows), fs, H / rows)], animate);
   }
   // f < 1 means fingers moving together, f > 1 means moving apart.
