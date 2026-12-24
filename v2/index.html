@@ -45,6 +45,15 @@
     white-space: nowrap; overflow: hidden;
   }
   .pill .count { font-variant-numeric: tabular-nums; color: var(--mute); }
+  .pill:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .search { cursor: text; }
+  .search input {
+    all: unset; flex: 1; min-width: 0; height: 100%;
+    font: inherit; text-transform: uppercase; color: var(--ink);
+  }
+  .search input::placeholder { color: var(--ink); opacity: 1; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .verbs .none { color: rgb(0 0 0 / 0.55); }
   .pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
   .scroll {
@@ -104,7 +113,10 @@
 <main class="split">
   <section class="col list" aria-label="All verbs">
     <header class="bar">
-      <div class="pill"><span>Verbs</span><span class="count" id="count"></span></div>
+      <label class="pill search">
+        <input id="q" type="search" placeholder="Verbs" autocomplete="off" spellcheck="false" aria-label="Search verbs">
+        <span class="count" id="count" aria-live="polite"></span>
+      </label>
     </header>
     <div class="scroll">
       <p class="verbs" id="verbs"></p>
@@ -129,6 +141,7 @@
     const stop = s => (/[.!?]$/.test(s) ? s : s + ".");
 
     // Left column: every verb as a button in one running list.
+    const items = [];
     const buttons = verbs.map((v, i) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -138,11 +151,39 @@
       // Keep each word and its comma together so a line never starts with a comma.
       const item = document.createElement("span");
       item.className = "item";
-      item.append(b, i < verbs.length - 1 ? "," : ".");
+      const sep = document.createElement("span");
+      item.append(b, sep);
       list.append(item, " ");
+      items.push({ item, sep, word: v.word.toLowerCase() });
       return b;
     });
-    document.getElementById("count").textContent = verbs.length;
+    const none = document.createElement("span");
+    none.className = "none";
+    none.textContent = "No verbs match.";
+    list.append(none);
+
+    // Search: the bar filters the list as you type.
+    const q = document.getElementById("q");
+    const count = document.getElementById("count");
+    let visible = [];
+    function filter() {
+      const term = q.value.trim().toLowerCase();
+      visible = [];
+      items.forEach((it, i) => {
+        const show = !term || it.word.includes(term);
+        it.item.hidden = !show;
+        if (show) visible.push(i);
+      });
+      visible.forEach((i, n) => { items[i].sep.textContent = n < visible.length - 1 ? "," : "."; });
+      none.hidden = visible.length > 0;
+      count.textContent = term ? `${visible.length}/${verbs.length}` : verbs.length;
+      list.parentElement.scrollTop = 0;
+    }
+    q.addEventListener("input", filter);
+    q.addEventListener("keydown", e => {
+      if (e.key === "Enter" && visible.length) { e.preventDefault(); select(visible[0], true); }
+      else if (e.key === "Escape") { q.value = ""; filter(); }
+    });
 
     function el(tag, cls, text) {
       const e = document.createElement(tag);
@@ -198,10 +239,23 @@
     }
 
     // Arrow keys step through the list.
+    // Arrow keys step through the verbs currently shown. In the search bar only up and down do.
+    function step(d) {
+      if (!visible.length) return;
+      const at = visible.indexOf(selected);
+      const next = at < 0 ? (d > 0 ? 0 : visible.length - 1) : Math.max(0, Math.min(visible.length - 1, at + d));
+      select(visible[next], true);
+    }
     addEventListener("keydown", e => {
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); select(selected + 1, true); buttons[selected].focus(); }
-      if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); select(selected - 1, true); buttons[selected].focus(); }
+      const typing = e.target === q;
+      const fwd = e.key === "ArrowDown" || (!typing && e.key === "ArrowRight");
+      const back = e.key === "ArrowUp" || (!typing && e.key === "ArrowLeft");
+      if (!fwd && !back) return;
+      e.preventDefault();
+      step(fwd ? 1 : -1);
+      if (!typing) buttons[selected].focus();
     });
+    filter();
 
     let t = 0;
     new ResizeObserver(() => { clearTimeout(t); t = setTimeout(fit, 60); }).observe(box);
