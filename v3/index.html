@@ -87,7 +87,8 @@
 <script src="../data/all-verbs.js"></script>
 <script>
 {
-  // Subject and object words come from the Figma frame. Change these lists to change the columns.
+  // Each verb's subjects and objects come from the sheet's Subjects and Objects columns.
+  // These words, from the Figma frame, fill in for verbs whose cells are still empty.
   const SUBJECTS = ["file", "agent", "I", "you", "us", "we"];
   const OBJECTS = ["images", "text", "files"];
   const VERBS = window.ALL_VERBS || [];
@@ -99,7 +100,7 @@
   // pos is the selected index; it can run past the ends when the list loops.
   // loop: whether the list wraps around (the verb and object columns do; the subject column does not).
   function picker(el, words, start, loop, onPick) {
-    const n = words.length;
+    let n = words.length;
     let pos = start, target = start, rows = [], H = 0, R = 0, wheelTimer = 0;
 
     const wrap = i => ((i % n) + n) % n;
@@ -192,6 +193,12 @@
 
     new ResizeObserver(measure).observe(el);
     return {
+      // Swap in a new list, selecting index s.
+      setWords(w, s) {
+        words = w; n = w.length;
+        pos = target = lastPick = s;
+        draw();
+      },
       // Jump to an index by the shortest way round.
       set(i) { const d = wrap(i - target); go(target + (loop && d > n / 2 ? d - n : d)); },
       step(d) { go(target + d); },
@@ -212,14 +219,18 @@
     parts.push(ety ? p(ety) : p("No etymology yet.", "missing"));
     text.replaceChildren(...parts);
     history.replaceState(null, "", "#" + slug(v.word));
+    const subs = v.subjects && v.subjects.length ? v.subjects : SUBJECTS;
+    const objs = v.objects && v.objects.length ? v.objects : OBJECTS;
+    subject.setWords(subs, subs.length - 1);
+    object.setWords(objs, 0);
   }
 
   const fromHash = () => VERBS.findIndex(v => slug(v.word) === location.hash.slice(1));
   const startVerb = Math.max(0, fromHash());
 
-  picker(document.getElementById("subject"), SUBJECTS, SUBJECTS.length - 1, false, () => {});
+  const subject = picker(document.getElementById("subject"), SUBJECTS, SUBJECTS.length - 1, false, () => {});
+  const object = picker(document.getElementById("object"), OBJECTS, 0, true, () => {});
   const verbs = picker(document.getElementById("verb"), VERBS.map(v => v.word), startVerb, true, show);
-  picker(document.getElementById("object"), OBJECTS, 0, true, () => {});
   show(startVerb);
 
   addEventListener("hashchange", () => { const i = fromHash(); if (i >= 0) verbs.set(i); });

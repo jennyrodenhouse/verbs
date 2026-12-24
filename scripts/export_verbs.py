@@ -38,6 +38,13 @@ def main():
     rows = list(ws.iter_rows(values_only=True))
     head = [clean(h) for h in rows[0]]
     col = {k: head.index(v) for k, v in FIELDS.items()}
+    # Optional list columns: any header starting with "Subjects" or "Objects".
+    # Each cell is a comma-separated list, exported as an array.
+    lists = {}
+    for key, prefix in (("subjects", "subjects"), ("objects", "objects")):
+        hit = [i for i, h in enumerate(head) if h.lower().startswith(prefix)]
+        if hit:
+            lists[key] = hit[0]
 
     records = [
         {k: clean(r[i]) for k, i in col.items()}
@@ -66,6 +73,8 @@ def main():
     entries, order = {}, []
     for r in rows[1:]:
         rec = {k: clean(r[i]) for k, i in col.items()}
+        for k, i in lists.items():
+            rec[k] = [w.strip() for w in clean(r[i]).split(",") if w.strip()]
         key = rec["word"].lower()
         if not key:
             continue

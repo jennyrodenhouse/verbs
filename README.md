@@ -20,7 +20,7 @@ A single click waits about a quarter second to make sure it is not a double-clic
 
 - `/` (root): the first build, one full-frame performing area.
 - `/v2/`: split in two halves. Left, all 251 verbs from the sheet. Type in the top bar to filter the list (Enter picks the first match, Esc clears). Click a verb (or use the arrow keys) and the right side shows its definition and etymology. Gaps in the sheet show in gray. Interactions are paused in this version. Link to a verb with `#name`, e.g. `/v2/#hover`.
-- `/v3/`: built from the Figma frame. Three picker columns read as a sentence (subject, verb, object); the bottom row is the selection. Scroll, drag or click to pick. The black band below shows the verb's era (its date in computing) and its definition and etymology. Subject and object words are placeholders from the Figma frame, set at the top of the script.
+- `/v3/`: built from the Figma frame. Three picker columns read as a sentence (subject, verb, object); the bottom row is the selection. Scroll, drag or click to pick. The black band below shows the verb's era (its date in computing) and its definition and etymology. Each verb's subject and object words come from the sheet's `Subjects` and `Objects` columns (comma-separated lists). Verbs with empty cells use the placeholder words from the Figma frame, set at the top of the script.
 
 ## Files
 
@@ -38,6 +38,6 @@ A single click waits about a quarter second to make sure it is not a double-clic
 python3 scripts/export_verbs.py path/to/New-Verbs.xlsx hover click double-click scroll drag@2 pinch stretch
 ```
 
-`drag@2` picks the second `drag` row (desktop, c.1984). Pass no verbs to export every row.
+`drag@2` picks the second `drag` row (desktop, c.1984). Pass no verbs to export every row. Columns whose header starts with `Subjects` or `Objects` are read as comma-separated lists for v3.
 
 Run locally with `python3 -m http.server` and open http://localhost:8000.
