@@ -80,14 +80,14 @@
     padding: 0.02em 0.32em 0.06em; box-decoration-break: clone; -webkit-box-decoration-break: clone;
   }
 
-  /* Right panel: the selected verb, sized so its text fills the space under the bar. */
+  /* Right panel: the selected verb, set at the same size as the list. Scrolls if long. */
   .entry {
-    flex: 1; min-height: 0; overflow: hidden; box-sizing: border-box;
-    padding: 8px max(14px, env(safe-area-inset-right, 0px)) 18px 14px;
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
+    padding: 8px max(14px, env(safe-area-inset-right, 0px)) 48px 14px;
     font-family: var(--list-font); color: var(--ink);
   }
-  .entry-inner { font-size: 40px; line-height: 1.1; letter-spacing: -0.01em; }
-  .entry h1 { margin: 0 0 0.35em; font: inherit; font-size: 1.6em; line-height: 1; letter-spacing: -0.02em; }
+  .entry-inner, .verbs { font-size: clamp(26px, 3.1vw, 46px); line-height: 1.1; letter-spacing: -0.01em; }
+  .entry h1 { margin: 0 0 0.6em; font: inherit; }
   .entry p { margin: 0 0 0.6em; text-wrap: pretty; }
   .entry .tag {
     display: inline-block; margin: 0.2em 0 0.45em;
@@ -103,7 +103,7 @@
     :root { --bar: 56px; }
     .split { grid-template-columns: 1fr; grid-template-rows: 38% 62%; }
     .pill { font-size: 17px; height: 36px; }
-    .verbs { font-size: 22px; }
+    .verbs, .entry-inner { font-size: 22px; }
   }
 
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -207,19 +207,7 @@
         parts.push(p);
       } else parts.push(el("p", "missing", "No etymology yet."));
       inner.replaceChildren(...parts);
-      fit();
-    }
-
-    // Largest font size at which the entry still fits the panel.
-    function fit() {
-      let lo = 12, hi = 160;
-      for (let i = 0; i < 14; i++) {
-        const mid = (lo + hi) / 2;
-        inner.style.fontSize = mid + "px";
-        if (inner.scrollHeight <= box.clientHeight - 26 && inner.scrollWidth <= box.clientWidth) lo = mid;
-        else hi = mid;
-      }
-      inner.style.fontSize = lo + "px";
+      box.scrollTop = 0;
     }
 
     let selected = -1;
@@ -258,10 +246,6 @@
       if (!typing) buttons[selected].focus();
     });
     filter();
-
-    let t = 0;
-    new ResizeObserver(() => { clearTimeout(t); t = setTimeout(fit, 60); }).observe(box);
-    if (document.fonts) document.fonts.ready.then(fit);
 
     const fromHash = () => verbs.findIndex(v => slug(v.word) === location.hash.slice(1));
     addEventListener("hashchange", () => { const i = fromHash(); if (i >= 0 && i !== selected) select(i); });
