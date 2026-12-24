@@ -7,19 +7,18 @@
 <title>Verb Sentence</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@50..125,100..900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&display=swap">
 <style>
-  /* From the Figma frame (1440 x 1024), set in a variable DIN-style face,: a white band of three picker columns (subject, verb, object)
+  /* From the Figma frame (1440 x 1024), set in a free variable grotesk,: a white band of three picker columns (subject, verb, object)
      whose bottom row is the selection, over a black band with the era and the entry.
      Single look by choice: colors are set explicitly for every host theme. */
   :root {
     --white: #ffffff;
     --black: #000000;
     --grey: #b4b4b4;
-    /* Saira: a free variable font (width 50-125%, weight 100-900) close to DIN.
-       Bahnschrift, Microsoft's variable DIN, is not offered for the web. */
-    --font: "Saira", "Bahnschrift", "DIN Alternate", "Arial Narrow", Arial, sans-serif;
-    --stretch: 82%;
+    /* Inter: a free variable grotesk (weight 100-900, optical size 14-32)
+       close to Neue Haas Grotesk. */
+    --font: "Inter", "Neue Haas Grotesk Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --regular: 400;
     --bold: 700;
     --size: 24px;
@@ -30,7 +29,7 @@
     color-scheme: light;
   }
   html, body { height: 100%; margin: 0; background: var(--white); color: var(--black); }
-  body { font: var(--regular) var(--size)/var(--row) var(--font); font-stretch: var(--stretch); overflow: hidden; }
+  body { font: var(--regular) var(--size)/var(--row) var(--font); overflow: hidden; }
 
   .page { display: grid; grid-template-rows: var(--top) 1fr; height: 100%; }
 
