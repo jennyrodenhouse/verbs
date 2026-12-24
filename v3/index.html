@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- artifact:start -->
+<title>Verb Sentence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;700&display=swap">
+<style>
+  /* From the Figma frame (1440 x 1024): a white band of three picker columns (subject, verb, object)
+     whose bottom row is the selection, over a black band with the era and the entry.
+     Single look by choice: colors are set explicitly for every host theme. */
+  :root {
+    --white: #ffffff;
+    --black: #000000;
+    --grey: #b4b4b4;
+    --font: "Archivo Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    --size: 24px;
+    --row: 72px;        /* line-height 3 at 24px */
+    --edge: 36px;       /* side margins */
+    --verb-x: 33%;      /* verb column starts at 475 / 1440 */
+    --top: 47.66%;      /* white band: 488 / 1024 */
+    color-scheme: light;
+  }
+  html, body { height: 100%; margin: 0; background: var(--white); color: var(--black); }
+  body { font: 400 var(--size)/var(--row) var(--font); overflow: hidden; }
+
+  .page { display: grid; grid-template-rows: var(--top) 1fr; height: 100%; }
+
+  /* Top band: three columns. Each clips its rows; the selected row sits 9px above the black band. */
+  .pickers { position: relative; padding-bottom: 9px; box-sizing: border-box; }
+  .col {
+    position: absolute; top: 0; bottom: 9px;
+    overflow: hidden; touch-action: none; outline: none;
+    -webkit-user-select: none; user-select: none; cursor: ns-resize;
+  }
+  .col.subject { left: var(--edge); width: calc(var(--verb-x) - var(--edge) - 24px); }
+  .col.verb { left: var(--verb-x); width: calc(100% - var(--verb-x) - var(--edge) - 160px); }
+  .col.object { right: var(--edge); width: 150px; text-align: right; }
+  .col:focus-visible { box-shadow: inset 0 -2px 0 var(--black); }
+  .row {
+    position: absolute; left: 0; right: 0; top: 0; height: var(--row);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer; will-change: transform;
+  }
+  .subject .row, .object .row { color: var(--grey); }
+  .row.on { color: var(--black); font-weight: 700; }
+
+  /* Bottom band: era under the subject column, entry under the verb column, anchored to the bottom. */
+  .entry {
+    background: var(--black); color: var(--white);
+    display: grid; grid-template-columns: var(--verb-x) 1fr;
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  .entry .era, .entry .text { align-self: end; padding-bottom: 16px; }
+  .entry .era { padding-left: var(--edge); }
+  .entry .text { max-width: 798px; padding-right: var(--edge); }
+  .entry p { margin: 0; }
+  .entry .missing { color: #8a8a8a; }
+
+  @media (max-width: 720px) {
+    :root { --size: 18px; --row: 46px; --edge: 16px; --top: 46%; }
+    .col.verb { width: calc(100% - var(--verb-x) - var(--edge) - 92px); }
+    .col.object { width: 86px; }
+    .entry { grid-template-columns: 1fr; align-content: end; }
+    .entry .era { padding: 16px var(--edge) 0; }
+    .entry .text { padding: 0 var(--edge) 16px; line-height: 1.5; }
+  }
+</style>
+<!-- artifact:end -->
+</head>
+<body>
+<!-- artifact:body -->
+<main class="page">
+  <section class="pickers" aria-label="Build a sentence">
+    <div class="col subject" id="subject" tabindex="0" role="listbox" aria-label="Subject"></div>
+    <div class="col verb" id="verb" tabindex="0" role="listbox" aria-label="Verb"></div>
+    <div class="col object" id="object" tabindex="0" role="listbox" aria-label="Object"></div>
+  </section>
+  <section class="entry" aria-live="polite">
+    <div class="era" id="era"></div>
+    <div class="text" id="text"></div>
+  </section>
+</main>
+<script src="../data/all-verbs.js"></script>
+<script>
+{
+  // Subject and object words come from the Figma frame. Change these lists to change the columns.
+  const SUBJECTS = ["file", "agent", "I", "you", "us", "we"];
+  const OBJECTS = ["images", "text", "files"];
+  const VERBS = window.ALL_VERBS || [];
+
+  const stop = s => (/[.!?]$/.test(s) ? s : s + ".");
+  const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+  // A picker column. Rows run top to bottom and the bottom row is the selection.
+  // pos is the selected index; it can run past the ends when the list loops.
+  // loop: whether the list wraps around (the verb and object columns do; the subject column does not).
+  function picker(el, words, start, loop, onPick) {
+    const n = words.length;
+    let pos = start, target = start, rows = [], H = 0, R = 0, wheelTimer = 0;
+
+    const wrap = i => ((i % n) + n) % n;
+    const valid = i => loop || (i >= 0 && i < n);
+    const clamp = t => (loop ? t : Math.max(0, Math.min(n - 1, t)));
+
+    function measure() {
+      H = el.clientHeight;
+      R = parseFloat(getComputedStyle(el.querySelector(".row") || el).lineHeight) || 72;
+      const visible = Math.ceil(H / R) + 2;
+      while (rows.length < visible) {
+        const r = document.createElement("div");
+        r.className = "row";
+        r.setAttribute("role", "option");
+        r.addEventListener("click", () => { if (r.dataset.i !== "") go(+r.dataset.i); });
+        el.appendChild(r);
+        rows.push(r);
+      }
+      draw();
+    }
+
+    function draw() {
+      const slotTop = H - R;
+      const base = Math.ceil(pos);
+      const settled = Math.abs(target - pos) < 0.02;
+      rows.forEach((r, k) => {
+        const i = base - k;
+        if (!valid(i)) { r.textContent = ""; r.dataset.i = ""; r.style.transform = "translateY(-999px)"; return; }
+        r.textContent = words[wrap(i)];
+        r.dataset.i = i;
+        r.style.transform = `translateY(${slotTop + (i - pos) * R}px)`;
+        const on = i === Math.round(target) && settled;
+        r.classList.toggle("on", on);
+        r.setAttribute("aria-selected", on);
+      });
+    }
+
+    let lastPick = start;
+    function tick() {
+      pos += (target - pos) * 0.22;
+      if (Math.abs(target - pos) < 0.002) pos = target;
+      draw();
+      const pick = wrap(Math.round(target));
+      if (pos === target && pick !== lastPick) { lastPick = pick; onPick(pick); }
+      if (pos !== target) requestAnimationFrame(tick);
+      else running = false;
+    }
+    let running = false;
+    function go(t, snap = true) {
+      target = clamp(snap ? Math.round(t) : t);
+      if (!running) { running = true; requestAnimationFrame(tick); }
+    }
+
+    // Wheel or trackpad: move freely, then settle on the nearest row.
+    el.addEventListener("wheel", e => {
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? R / 3 : e.deltaMode === 2 ? H : 1;
+      go(target + (e.deltaY * unit) / R, false);
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(() => go(target), 110);
+    }, { passive: false });
+
+    // Drag (touch or mouse): the list follows the pointer.
+    let drag = null;
+    el.addEventListener("pointerdown", e => { drag = { y: e.clientY, t: target, moved: false, id: e.pointerId }; });
+    el.addEventListener("pointermove", e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dy = e.clientY - drag.y;
+      if (!drag.moved && Math.abs(dy) > 5) { drag.moved = true; el.setPointerCapture(e.pointerId); }
+      if (drag.moved) go(drag.t - dy / R, false);
+    });
+    const end = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.moved) {
+        go(target);
+        el.dataset.dragged = "1";
+        setTimeout(() => delete el.dataset.dragged, 0);
+      }
+      drag = null;
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    // A drag should not also count as a click on a row.
+    el.addEventListener("click", e => { if (el.dataset.dragged) e.stopPropagation(); }, true);
+
+    el.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown") { e.preventDefault(); go(target + 1); }
+      if (e.key === "ArrowUp") { e.preventDefault(); go(target - 1); }
+    });
+
+    new ResizeObserver(measure).observe(el);
+    return {
+      // Jump to an index by the shortest way round.
+      set(i) { const d = wrap(i - target); go(target + (loop && d > n / 2 ? d - n : d)); },
+      step(d) { go(target + d); },
+    };
+  }
+
+  const era = document.getElementById("era");
+  const text = document.getElementById("text");
+
+  function show(i) {
+    const v = VERBS[i];
+    if (!v) return;
+    era.textContent = v.dateComputing || "";
+    const parts = [];
+    const p = (t, cls) => { const e = document.createElement("p"); e.textContent = t; if (cls) e.className = cls; return e; };
+    parts.push(v.definition ? p(stop(v.definition)) : p("No definition yet.", "missing"));
+    const ety = [v.dateOrigin, v.origin].filter(Boolean).map(stop).join(" ");
+    parts.push(ety ? p(ety) : p("No etymology yet.", "missing"));
+    text.replaceChildren(...parts);
+    history.replaceState(null, "", "#" + slug(v.word));
+  }
+
+  const fromHash = () => VERBS.findIndex(v => slug(v.word) === location.hash.slice(1));
+  const startVerb = Math.max(0, fromHash());
+
+  picker(document.getElementById("subject"), SUBJECTS, SUBJECTS.length - 1, false, () => {});
+  const verbs = picker(document.getElementById("verb"), VERBS.map(v => v.word), startVerb, true, show);
+  picker(document.getElementById("object"), OBJECTS, 0, true, () => {});
+  show(startVerb);
+
+  addEventListener("hashchange", () => { const i = fromHash(); if (i >= 0) verbs.set(i); });
+}
+</script>
+<!-- artifact:bodyend -->
+</body>
+</html>
