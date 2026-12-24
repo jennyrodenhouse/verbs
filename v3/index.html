@@ -54,10 +54,11 @@
     display: grid; grid-template-columns: var(--verb-x) 1fr;
     overflow-y: auto; overscroll-behavior: contain;
   }
-  .entry .era, .entry .text { align-self: end; padding-bottom: 16px; }
+  .entry .era, .entry .text { align-self: end; padding-bottom: 36px; line-height: 1; }
   .entry .era { padding-left: var(--edge); }
   .entry .text { max-width: 798px; padding-right: var(--edge); }
   .entry p { margin: 0; }
+  .entry p + p { margin-top: 1em; }
   .entry .missing { color: #8a8a8a; }
 
   @media (max-width: 720px) {
@@ -66,7 +67,8 @@
     .col.object { width: 86px; }
     .entry { grid-template-columns: 1fr; align-content: end; }
     .entry .era { padding: 16px var(--edge) 0; }
-    .entry .text { padding: 0 var(--edge) 16px; line-height: 1.5; }
+    .entry .era { padding-bottom: 12px; }
+    .entry .text { padding: 0 var(--edge) 24px; }
   }
 </style>
 <!-- artifact:end -->
