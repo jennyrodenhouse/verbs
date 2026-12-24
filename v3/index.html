@@ -7,16 +7,21 @@
 <title>Verb Sentence</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@50..125,100..900&display=swap">
 <style>
-  /* From the Figma frame (1440 x 1024): a white band of three picker columns (subject, verb, object)
+  /* From the Figma frame (1440 x 1024), set in a variable DIN-style face,: a white band of three picker columns (subject, verb, object)
      whose bottom row is the selection, over a black band with the era and the entry.
      Single look by choice: colors are set explicitly for every host theme. */
   :root {
     --white: #ffffff;
     --black: #000000;
     --grey: #b4b4b4;
-    --font: "Archivo Narrow", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+    /* Saira: a free variable font (width 50-125%, weight 100-900) close to DIN.
+       Bahnschrift, Microsoft's variable DIN, is not offered for the web. */
+    --font: "Saira", "Bahnschrift", "DIN Alternate", "Arial Narrow", Arial, sans-serif;
+    --stretch: 82%;
+    --regular: 400;
+    --bold: 700;
     --size: 24px;
     --row: 72px;        /* line-height 3 at 24px */
     --edge: 36px;       /* side margins */
@@ -25,7 +30,7 @@
     color-scheme: light;
   }
   html, body { height: 100%; margin: 0; background: var(--white); color: var(--black); }
-  body { font: 400 var(--size)/var(--row) var(--font); overflow: hidden; }
+  body { font: var(--regular) var(--size)/var(--row) var(--font); font-stretch: var(--stretch); overflow: hidden; }
 
   .page { display: grid; grid-template-rows: var(--top) 1fr; height: 100%; }
 
@@ -46,7 +51,7 @@
     cursor: pointer; will-change: transform;
   }
   .subject .row, .object .row { color: var(--grey); }
-  .row.on { color: var(--black); font-weight: 700; }
+  .row.on { color: var(--black); font-weight: var(--bold); }
 
   /* Bottom band: era under the subject column, entry under the verb column, anchored to the bottom. */
   .entry {
