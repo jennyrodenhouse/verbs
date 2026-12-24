@@ -7,9 +7,9 @@
 <title>Verbs Split</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&family=Inter+Tight:wght@200..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&display=swap">
 <style>
-  /* Two halves: the full verb list on an orange ground, the performed verb on white.
+  /* Two halves: the full verb list on an orange ground, the selected verb on white.
      Single light look by choice, so colors are set explicitly for every host theme. */
   :root {
     --orange: #ff8a4c;
@@ -19,7 +19,6 @@
     --pill: #ffffff;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 14px rgb(0 0 0 / 0.08);
     --list-font: "Familjen Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
-    --font: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --bar: 64px;
     color-scheme: light;
   }
@@ -58,36 +57,35 @@
     letter-spacing: -0.01em;
     text-wrap: pretty;
   }
-  .verbs .v { border-radius: 999px; transition: background-color 0.2s, color 0.2s, padding 0.2s; }
-  .verbs .v.live { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
+  .verbs .v {
+    all: unset; cursor: pointer; border-radius: 999px;
+    transition: background-color 0.2s, color 0.2s, padding 0.2s;
+  }
+  .verbs .item { white-space: nowrap; }
+  .verbs .v:hover { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
+  .verbs .v:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .verbs .v.now {
     background: var(--ink); color: var(--orange); text-decoration: none;
     padding: 0.02em 0.32em 0.06em; box-decoration-break: clone; -webkit-box-decoration-break: clone;
   }
 
-  /* The performing area fills everything under the bar. */
-  #frame {
-    position: relative; flex: 1; min-height: 0; overflow: hidden;
-    font-family: var(--font); color: var(--mute);
-    padding-inline: var(--pad, 12px);
-    touch-action: none; -webkit-user-select: none; user-select: none; cursor: default;
+  /* Right panel: the selected verb, sized so its text fills the space under the bar. */
+  .entry {
+    flex: 1; min-height: 0; overflow: hidden; box-sizing: border-box;
+    padding: 8px max(14px, env(safe-area-inset-right, 0px)) 18px 14px;
+    font-family: var(--list-font); color: var(--ink);
   }
-  .track { will-change: transform; }
-  .line { display: flex; justify-content: space-between; align-items: center; white-space: nowrap; line-height: 1; }
-  .w {
-    --t: 0;
-    font-weight: calc(300 + 340 * var(--t));
-    color: color-mix(in oklab, var(--ink) calc(var(--t) * 100%), var(--mute));
-    letter-spacing: -0.01em;
+  .entry-inner { font-size: 40px; line-height: 1.1; letter-spacing: -0.01em; }
+  .entry h1 { margin: 0 0 0.35em; font: inherit; font-size: 1.6em; line-height: 1; letter-spacing: -0.02em; }
+  .entry p { margin: 0 0 0.6em; text-wrap: pretty; }
+  .entry .tag {
+    display: inline-block; margin: 0.2em 0 0.45em;
+    padding: 0.28em 0.7em 0.32em; border-radius: 999px;
+    background: var(--ink); color: var(--paper);
+    font-size: max(14px, 0.45em); line-height: 1; text-transform: uppercase; letter-spacing: 0.02em;
   }
-  .w.s { --t: 0.76; }
-  .enter .w { animation: arrive 0.32s ease-out both; animation-delay: calc(min(var(--i), 70) * 9ms); }
-  @keyframes arrive { from { opacity: 0; } to { opacity: 1; } }
-
-  @media (prefers-reduced-motion: reduce) {
-    .enter .w { animation: none; }
-    .verbs .v { transition: none; }
-  }
+  .entry .date { display: block; }
+  .entry .missing { color: var(--mute); }
 
   /* Phones: list on top, performing area below. */
   @media (max-width: 720px) {
@@ -112,50 +110,109 @@
       <p class="verbs" id="verbs"></p>
     </div>
   </section>
-  <section class="col stage" aria-label="Perform a verb">
+  <section class="col stage" aria-label="Selected verb">
     <header class="bar">
-      <div class="pill"><span id="current">Hover</span><span aria-hidden="true">&darr;</span></div>
+      <div class="pill"><span id="current"></span><span aria-hidden="true">&darr;</span></div>
     </header>
-    <div id="frame" aria-hidden="true"></div>
-    <p id="live" class="sr-only" aria-live="polite"></p>
+    <article class="entry" id="entry" aria-live="polite"><div class="entry-inner" id="entry-inner"></div></article>
   </section>
 </main>
-<script src="../data/verbs.js"></script>
 <script src="../data/all-verbs.js"></script>
 <script>
-  // Left column: every verb in the sheet. Verbs you can perform on the right are underlined;
-  // the one being performed right now gets a black pill.
   (() => {
-    const names = window.ALL_VERBS || [];
-    const live = new Set((window.VERBS || []).map(v => v.word.toLowerCase()));
+    const verbs = window.ALL_VERBS || [];
     const list = document.getElementById("verbs");
-    const spans = new Map();
-    names.forEach((name, i) => {
-      const el = document.createElement("span");
-      el.className = "v" + (live.has(name.toLowerCase()) ? " live" : "");
-      el.textContent = name;
-      list.append(el, i < names.length - 1 ? ", " : ".");
-      spans.set(name.toLowerCase(), el);
-    });
-    document.getElementById("count").textContent = names.length;
-
+    const box = document.getElementById("entry");
+    const inner = document.getElementById("entry-inner");
     const current = document.getElementById("current");
-    let now = null;
-    function mark(verb) {
-      if (now) now.classList.remove("now");
-      now = spans.get(verb) || null;
-      current.textContent = verb;
-      if (now) {
-        now.classList.add("now");
-        const box = list.parentElement, r = now.getBoundingClientRect(), b = box.getBoundingClientRect();
-        if (r.top < b.top || r.bottom > b.bottom) now.scrollIntoView({ block: "center", behavior: "smooth" });
-      }
+    const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const stop = s => (/[.!?]$/.test(s) ? s : s + ".");
+
+    // Left column: every verb as a button in one running list.
+    const buttons = verbs.map((v, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "v";
+      b.textContent = v.word;
+      b.addEventListener("click", () => select(i, true));
+      // Keep each word and its comma together so a line never starts with a comma.
+      const item = document.createElement("span");
+      item.className = "item";
+      item.append(b, i < verbs.length - 1 ? "," : ".");
+      list.append(item, " ");
+      return b;
+    });
+    document.getElementById("count").textContent = verbs.length;
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text) e.textContent = text;
+      return e;
     }
-    document.getElementById("frame").addEventListener("verb", e => mark(e.detail));
-    mark("hover");
+
+    // Right column: the word, its definition and its etymology. Gaps in the sheet show in gray.
+    function render(v) {
+      const parts = [el("h1", "", v.word)];
+      parts.push(el("span", "tag", "Definition"));
+      parts.push(v.definition ? el("p", "", stop(v.definition)) : el("p", "missing", "No definition yet."));
+      parts.push(el("span", "tag", "Etymology"));
+      if (v.dateOrigin || v.origin) {
+        const p = el("p");
+        if (v.dateOrigin) p.append(el("span", "date", stop(v.dateOrigin)));
+        if (v.origin) p.append(stop(v.origin));
+        parts.push(p);
+      } else parts.push(el("p", "missing", "No etymology yet."));
+      inner.replaceChildren(...parts);
+      fit();
+    }
+
+    // Largest font size at which the entry still fits the panel.
+    function fit() {
+      let lo = 12, hi = 160;
+      for (let i = 0; i < 14; i++) {
+        const mid = (lo + hi) / 2;
+        inner.style.fontSize = mid + "px";
+        if (inner.scrollHeight <= box.clientHeight - 26 && inner.scrollWidth <= box.clientWidth) lo = mid;
+        else hi = mid;
+      }
+      inner.style.fontSize = lo + "px";
+    }
+
+    let selected = -1;
+    function select(i, fromClick) {
+      if (i < 0 || i >= verbs.length) return;
+      if (buttons[selected]) {
+        buttons[selected].classList.remove("now");
+        buttons[selected].removeAttribute("aria-current");
+      }
+      selected = i;
+      const b = buttons[i];
+      b.classList.add("now");
+      b.setAttribute("aria-current", "true");
+      current.textContent = verbs[i].word;
+      render(verbs[i]);
+      if (fromClick) history.replaceState(null, "", "#" + slug(verbs[i].word));
+      const r = b.getBoundingClientRect(), s = list.parentElement.getBoundingClientRect();
+      if (r.top < s.top || r.bottom > s.bottom) b.scrollIntoView({ block: "center" });
+    }
+
+    // Arrow keys step through the list.
+    addEventListener("keydown", e => {
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); select(selected + 1, true); buttons[selected].focus(); }
+      if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); select(selected - 1, true); buttons[selected].focus(); }
+    });
+
+    let t = 0;
+    new ResizeObserver(() => { clearTimeout(t); t = setTimeout(fit, 60); }).observe(box);
+    if (document.fonts) document.fonts.ready.then(fit);
+
+    const fromHash = () => verbs.findIndex(v => slug(v.word) === location.hash.slice(1));
+    addEventListener("hashchange", () => { const i = fromHash(); if (i >= 0 && i !== selected) select(i); });
+    const start = fromHash();
+    select(start >= 0 ? start : 0);
   })();
 </script>
-<script src="app.js"></script>
 <!-- artifact:bodyend -->
 </body>
 </html>

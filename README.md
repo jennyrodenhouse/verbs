@@ -19,15 +19,15 @@ A single click waits about a quarter second to make sure it is not a double-clic
 ## Versions
 
 - `/` (root): the first build, one full-frame performing area.
-- `/v2/`: split in two halves. Left, all 251 verbs from the sheet (underlined ones can be performed; the one you are performing gets a black pill). Right, the same interactions as the root build.
+- `/v2/`: split in two halves. Left, all 251 verbs from the sheet. Click one (or use the arrow keys) and the right side shows its definition and etymology. Gaps in the sheet show in gray. Interactions are paused in this version. Link to a verb with `#name`, e.g. `/v2/#hover`.
 
 ## Files
 
 - `index.html` page and styles
 - `app.js` layout and interaction engine (fits justified text to the frame)
 - `data/verbs.js` entries for the performable verbs, generated from the New Verbs spreadsheet
-- `data/all-verbs.js` every verb name in the sheet
-- `v2/` the split version (its own copy of the engine, scoped to the right column)
+- `data/all-verbs.js` every verb in the sheet with its definition and etymology
+- `v2/` the split version
 - `scripts/export_verbs.py` regenerates the data
 
 ## Updating the data
