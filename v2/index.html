@@ -9,10 +9,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&display=swap">
 <style>
-  /* Two halves: the full verb list on an orange ground, the selected verb on white.
+  /* Two halves: the full verb list in white on black, the selected verb on white.
      Single light look by choice, so colors are set explicitly for every host theme. */
   :root {
-    --orange: #ff8a4c;
+    --night: #0b0b0b;
+    --chalk: #ffffff;
     --paper: #fafaf8;
     --ink: #111110;
     --mute: #707073;
@@ -27,7 +28,8 @@
 
   .split { display: grid; grid-template-columns: 1fr 1fr; height: 100%; }
   .col { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-  .col.list { background: var(--orange); }
+  .col.list { background: var(--night); color: var(--chalk); color-scheme: dark; }
+  .col.list .pill:has(input:focus-visible), .col.list .v:focus-visible { outline-color: var(--chalk); }
   .col.stage { background: var(--paper); }
 
   .bar {
@@ -53,7 +55,7 @@
   }
   .search input::placeholder { color: var(--ink); opacity: 1; }
   .search input::-webkit-search-cancel-button { display: none; }
-  .verbs .none { color: rgb(0 0 0 / 0.55); }
+  .verbs .none { color: rgb(255 255 255 / 0.55); }
   .pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
   .scroll {
@@ -74,7 +76,7 @@
   .verbs .v:hover { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
   .verbs .v:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .verbs .v.now {
-    background: var(--ink); color: var(--orange); text-decoration: none;
+    background: var(--chalk); color: var(--night); text-decoration: none;
     padding: 0.02em 0.32em 0.06em; box-decoration-break: clone; -webkit-box-decoration-break: clone;
   }
 
