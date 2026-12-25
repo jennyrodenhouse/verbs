@@ -63,17 +63,17 @@
   }
   .verb .row.in { color: var(--white); }
 
-  /* Bottom band: entry under the verb column, at the top;
+  /* Bottom band: entry under the verb column, centered top to bottom;
      the site title at the bottom, in the verb column. */
   .entry {
     background: var(--black); color: var(--white);
-    display: grid; grid-template-columns: var(--verb-x) calc(var(--bar-end) - var(--verb-x)) 1fr; grid-template-rows: auto 1fr auto;
+    display: grid; grid-template-columns: var(--verb-x) calc(var(--bar-end) - var(--verb-x)) 1fr; grid-template-rows: 1fr auto 1fr;
     overflow-y: auto; overscroll-behavior: contain;
   }
-  .entry .text { grid-row: 1; padding-top: 176px; line-height: 1; }
+  .entry .text { grid-row: 2; line-height: 1; }  /* middle row: centered in the band */
   .entry .text { grid-column: 2; padding-right: var(--edge); }  /* ends one margin inside the black bar's right end */
   .entry h1 {
-    grid-column: 2; grid-row: 3; margin: 0;
+    grid-column: 2; grid-row: 3; align-self: end; margin: 0;
     padding: 24px var(--edge) 36px 0; font: inherit; font-weight: var(--bold); line-height: 1;
   }
   .entry p { margin: 0; }
@@ -86,9 +86,9 @@
     .col.subject { width: calc(var(--verb-x) - var(--edge) - 8px); }
     .col.object { width: 104px; }
     .bar { width: auto; right: calc(var(--edge) + 104px + 10px); }
-    .entry { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+    .entry { grid-template-columns: 1fr; }
     .entry .text { grid-column: 1; }
-    .entry .text { padding: 80px var(--edge) 0; }
+    .entry .text { padding: 0 var(--edge); }
     .entry h1 { grid-column: 1; grid-row: 3; padding: 24px var(--edge); }
   }
 </style>
