@@ -21,7 +21,7 @@
     --regular: 400;
     --bold: 700;
     --size: 24px;
-    --row: 72px;        /* line-height 3 at 24px */
+    --row: calc(var(--size) * 2.5);  /* line-height 250% */
     --edge: 36px;       /* side margins */
     --verb-x: 33%;      /* verb column starts at 475 / 1440 */
     --top: 47.66%;      /* white band: 488 / 1024 */
@@ -65,7 +65,7 @@
   .entry .missing { color: #8a8a8a; }
 
   @media (max-width: 720px) {
-    :root { --size: 18px; --row: 46px; --edge: 16px; --top: 46%; }
+    :root { --size: 18px; --edge: 16px; --top: 46%; }
     .col.verb { width: calc(100% - var(--verb-x) - var(--edge) - 92px); }
     .col.object { width: 86px; }
     .entry { grid-template-columns: 1fr; align-content: end; }
