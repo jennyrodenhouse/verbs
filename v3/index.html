@@ -26,7 +26,8 @@
     --bar-x: 19.58%;    /* black bar: x 282 to 1160 of 1440 */
     --verb-x: calc(var(--bar-x) + var(--edge));  /* verb, entry and title: same margin inside the bar as the first column has from the screen edge */
     --bar-end: 80.56%;
-    --top: 47.66%;      /* white band: 488 / 1024 */
+    --bar-h: calc(var(--size) * 1.46);  /* focus bar height: 35px at 24px */
+    --top: calc(47.66% + var(--bar-h));  /* white band: Figma's 488 / 1024, moved down one bar height */
     color-scheme: light;
   }
   html, body { height: 100%; margin: 0; background: var(--white); color: var(--black); }
@@ -57,7 +58,7 @@
   /* Black bar behind the selected verb, sitting on the black band (Figma: x 282-1160, 35px tall). */
   .bar {
     position: absolute; bottom: 0; left: var(--bar-x); width: calc(var(--bar-end) - var(--bar-x));
-    height: calc(var(--size) * 1.46);
+    height: var(--bar-h);
     background: var(--black); pointer-events: none;
   }
   .verb .row.in { color: var(--white); }
@@ -80,7 +81,7 @@
   .entry .missing { color: #8a8a8a; }
 
   @media (max-width: 720px) {
-    :root { --size: 18px; --edge: 16px; --top: 46%; --verb-x: 33%; }
+    :root { --size: 18px; --edge: 16px; --top: calc(46% + var(--bar-h)); --verb-x: 33%; }
     .col.verb { width: calc(100% - var(--verb-x) - var(--edge) - 118px); }
     .col.subject { width: calc(var(--verb-x) - var(--edge) - 8px); }
     .col.object { width: 104px; }
