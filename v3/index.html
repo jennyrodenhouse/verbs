@@ -81,9 +81,10 @@
 
   @media (max-width: 720px) {
     :root { --size: 18px; --edge: 16px; --top: 46%; --verb-x: 33%; }
-    .col.verb { width: calc(100% - var(--verb-x) - var(--edge) - 92px); }
-    .col.object { width: 86px; }
-    .bar { width: auto; right: calc(var(--edge) + 86px + 12px); }
+    .col.verb { width: calc(100% - var(--verb-x) - var(--edge) - 118px); }
+    .col.subject { width: calc(var(--verb-x) - var(--edge) - 8px); }
+    .col.object { width: 104px; }
+    .bar { width: auto; right: calc(var(--edge) + 104px + 10px); }
     .entry { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
     .entry .text { grid-column: 1; }
     .entry .text { padding: 80px var(--edge) 0; }
@@ -109,10 +110,18 @@
 <script src="../data/all-verbs.js"></script>
 <script>
 {
-  // Each verb's subjects and objects come from the sheet's Subjects and Objects columns.
-  // These words, from the Figma frame, fill in for verbs whose cells are still empty.
-  const SUBJECTS = ["file", "agent", "I", "you", "us", "we"];
-  const OBJECTS = ["images", "text", "files"];
+  // The first and third columns share one mixed list: pronouns, things that act in a
+  // computer system, and things that get acted on. Any word can be the subject or the object.
+  // A verb with its own Subjects or Objects cells in the sheet uses those instead.
+  const WORDS = [
+    "I", "files", "the user", "you", "an agent", "images", "we", "the system", "text",
+    "they", "a bot", "folders", "she", "the app", "data", "he", "the model", "links",
+    "it", "the server", "photos", "us", "a script", "messages", "them", "the browser",
+    "code", "me", "the cursor", "windows", "the network", "tabs", "the phone", "passwords",
+    "the cloud", "documents", "a device", "the screen",
+  ];
+  const START_SUBJECT = WORDS.indexOf("we");
+  const START_OBJECT = WORDS.indexOf("files");
   const VERBS = window.ALL_VERBS || [];
 
   const stop = s => (/[.!?]$/.test(s) ? s : s + ".");
@@ -240,17 +249,26 @@
     parts.push(ety ? p(ety) : p("No etymology yet.", "missing"));
     text.replaceChildren(...parts);
     history.replaceState(null, "", "#" + slug(v.word));
-    const subs = v.subjects && v.subjects.length ? v.subjects : SUBJECTS;
-    const objs = v.objects && v.objects.length ? v.objects : OBJECTS;
-    subject.setWords(subs, subs.length - 1);
-    object.setWords(objs, 0);
+    // Keep the reader's picks while verbs share the list; swap only for verbs with their own words.
+    const own = (v.subjects && v.subjects.length) || (v.objects && v.objects.length);
+    if (own) {
+      const subs = v.subjects && v.subjects.length ? v.subjects : WORDS;
+      const objs = v.objects && v.objects.length ? v.objects : WORDS;
+      subject.setWords(subs, subs === WORDS ? START_SUBJECT : subs.length - 1);
+      object.setWords(objs, objs === WORDS ? START_OBJECT : 0);
+    } else if (customWords) {
+      subject.setWords(WORDS, START_SUBJECT);
+      object.setWords(WORDS, START_OBJECT);
+    }
+    customWords = !!own;
   }
+  let customWords = false;
 
   const fromHash = () => VERBS.findIndex(v => slug(v.word) === location.hash.slice(1));
   const startVerb = Math.max(0, fromHash());
 
-  const subject = picker(document.getElementById("subject"), SUBJECTS, SUBJECTS.length - 1, false, () => {});
-  const object = picker(document.getElementById("object"), OBJECTS, 0, true, () => {});
+  const subject = picker(document.getElementById("subject"), WORDS, START_SUBJECT, true, () => {});
+  const object = picker(document.getElementById("object"), WORDS, START_OBJECT, true, () => {});
   const verbEl = document.getElementById("verb");
   const verbs = picker(verbEl, VERBS.map(v => v.word), startVerb, true, show);
   show(startVerb);
