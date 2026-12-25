@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@1&display=swap">
 <style>
   /* From the Figma frame (1440 x 1024), set in a free variable grotesk,: a white band of three picker columns (subject, verb, object)
-     whose bottom row is the selection, over a black band with the era, the entry and the site title.
+     whose bottom row is the selection, over a black band with the entry and the site title.
      Single look by choice: colors are set explicitly for every host theme. */
   :root {
     --white: #ffffff;
@@ -62,15 +62,14 @@
   }
   .verb .row.in { color: var(--white); }
 
-  /* Bottom band: era under the subject column and entry under the verb column, at the top;
+  /* Bottom band: entry under the verb column, at the top;
      the site title at the bottom, in the verb column. */
   .entry {
     background: var(--black); color: var(--white);
     display: grid; grid-template-columns: var(--verb-x) calc(var(--bar-end) - var(--verb-x)) 1fr; grid-template-rows: auto 1fr auto;
     overflow-y: auto; overscroll-behavior: contain;
   }
-  .entry .era, .entry .text { padding-top: 176px; line-height: 1; }
-  .entry .era { padding-left: var(--edge); }
+  .entry .text { grid-row: 1; padding-top: 176px; line-height: 1; }
   .entry .text { grid-column: 2; padding-right: var(--edge); }  /* ends one margin inside the black bar's right end */
   .entry h1 {
     grid-column: 2; grid-row: 3; margin: 0;
@@ -85,11 +84,10 @@
     .col.verb { width: calc(100% - var(--verb-x) - var(--edge) - 92px); }
     .col.object { width: 86px; }
     .bar { width: auto; right: calc(var(--edge) + 86px + 12px); }
-    .entry { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; }
+    .entry { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
     .entry .text { grid-column: 1; }
-    .entry .era { padding: 80px var(--edge) 12px; }
-    .entry .text { padding: 0 var(--edge); }
-    .entry h1 { grid-column: 1; grid-row: 4; padding: 24px var(--edge); }
+    .entry .text { padding: 80px var(--edge) 0; }
+    .entry h1 { grid-column: 1; grid-row: 3; padding: 24px var(--edge); }
   }
 </style>
 <!-- artifact:end -->
@@ -104,7 +102,6 @@
     <div class="col object" id="object" tabindex="0" role="listbox" aria-label="Object"></div>
   </section>
   <section class="entry" aria-live="polite">
-    <div class="era" id="era"></div>
     <div class="text" id="text"></div>
     <h1>How To Do Things With Computers</h1>
   </section>
@@ -231,13 +228,11 @@
     };
   }
 
-  const era = document.getElementById("era");
   const text = document.getElementById("text");
 
   function show(i) {
     const v = VERBS[i];
     if (!v) return;
-    era.textContent = v.dateComputing || "";
     const parts = [];
     const p = (t, cls) => { const e = document.createElement("p"); e.textContent = t; if (cls) e.className = cls; return e; };
     parts.push(v.definition ? p(stop(v.definition)) : p("No definition yet.", "missing"));
