@@ -23,7 +23,9 @@
     --size: 24px;
     --row: calc(var(--size) * 1.8);  /* line-height 180% */
     --edge: 36px;       /* side margins */
-    --verb-x: 33%;      /* verb column starts at 475 / 1440 */
+    --verb-x: 25%;      /* verb, entry and title column (Figma had 475 / 1440 = 33%) */
+    --bar-x: 19.58%;    /* black bar: x 282 to 1160 of 1440 */
+    --bar-end: 80.56%;
     --top: 47.66%;      /* white band: 488 / 1024 */
     color-scheme: light;
   }
@@ -54,7 +56,7 @@
 
   /* Black bar behind the selected verb, sitting on the black band (Figma: x 282-1160, 35px tall). */
   .bar {
-    position: absolute; bottom: 0; left: 19.58%; width: 60.97%;
+    position: absolute; bottom: 0; left: var(--bar-x); width: calc(var(--bar-end) - var(--bar-x));
     height: calc(var(--size) * 1.46);
     background: var(--black); pointer-events: none;
   }
@@ -64,12 +66,12 @@
      the site title at the bottom, in the verb column. */
   .entry {
     background: var(--black); color: var(--white);
-    display: grid; grid-template-columns: var(--verb-x) 1fr; grid-template-rows: auto 1fr auto;
+    display: grid; grid-template-columns: var(--verb-x) calc(var(--bar-end) - var(--verb-x)) 1fr; grid-template-rows: auto 1fr auto;
     overflow-y: auto; overscroll-behavior: contain;
   }
   .entry .era, .entry .text { padding-top: 176px; line-height: 1; }
   .entry .era { padding-left: var(--edge); }
-  .entry .text { max-width: 798px; padding-right: var(--edge); }
+  .entry .text { grid-column: 2; }  /* ends where the black bar ends */
   .entry h1 {
     grid-column: 2; grid-row: 3; margin: 0;
     padding: 24px var(--edge) 36px 0; font: inherit; font-weight: var(--bold); line-height: 1;
@@ -79,11 +81,12 @@
   .entry .missing { color: #8a8a8a; }
 
   @media (max-width: 720px) {
-    :root { --size: 18px; --edge: 16px; --top: 46%; }
+    :root { --size: 18px; --edge: 16px; --top: 46%; --verb-x: 33%; }
     .col.verb { width: calc(100% - var(--verb-x) - var(--edge) - 92px); }
     .col.object { width: 86px; }
     .bar { width: auto; right: calc(var(--edge) + 86px + 12px); }
     .entry { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; }
+    .entry .text { grid-column: 1; }
     .entry .era { padding: 80px var(--edge) 12px; }
     .entry .text { padding: 0 var(--edge); }
     .entry h1 { grid-column: 1; grid-row: 4; padding: 24px var(--edge); }
