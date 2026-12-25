@@ -61,7 +61,7 @@
   .verb .row.in { color: var(--white); }
 
   /* Bottom band: era under the subject column and entry under the verb column, at the top;
-     the site title in the bottom left corner. */
+     the site title at the bottom, in the verb column. */
   .entry {
     background: var(--black); color: var(--white);
     display: grid; grid-template-columns: var(--verb-x) 1fr; grid-template-rows: auto 1fr auto;
@@ -71,8 +71,8 @@
   .entry .era { padding-left: var(--edge); }
   .entry .text { max-width: 798px; padding-right: var(--edge); }
   .entry h1 {
-    grid-column: 1 / -1; grid-row: 3; margin: 0;
-    padding: 24px var(--edge) 36px; font: inherit; font-weight: var(--bold); line-height: 1;
+    grid-column: 2; grid-row: 3; margin: 0;
+    padding: 24px var(--edge) 36px 0; font: inherit; font-weight: var(--bold); line-height: 1;
   }
   .entry p { margin: 0; }
   .entry p + p { margin-top: 1em; }
@@ -86,7 +86,7 @@
     .entry { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; }
     .entry .era { padding: 28px var(--edge) 12px; }
     .entry .text { padding: 0 var(--edge); }
-    .entry h1 { grid-row: 4; padding: 24px var(--edge); }
+    .entry h1 { grid-column: 1; grid-row: 4; padding: 24px var(--edge); }
   }
 </style>
 <!-- artifact:end -->
