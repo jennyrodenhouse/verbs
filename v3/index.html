@@ -25,6 +25,7 @@
     --edge: 36px;       /* side margins */
     --verb-x: 33%;      /* verb column starts at 475 / 1440 */
     --top: 47.66%;      /* white band: 488 / 1024 */
+    --tab-pad: 14px;    /* black tab's padding beside the selected verb */
     color-scheme: light;
   }
   html, body { height: 100%; margin: 0; background: var(--white); color: var(--black); }
@@ -50,6 +51,16 @@
   }
   .subject .row, .object .row { color: var(--grey); }
   .row.on { color: var(--black); font-weight: var(--bold); }
+
+  /* Black tab behind the selected verb, joined to the black band below. JS sets its width. */
+  .tab {
+    position: absolute; bottom: 0; left: calc(var(--verb-x) - var(--tab-pad));
+    width: 0; height: calc(var(--row) + 9px);
+    background: var(--black); opacity: 0; pointer-events: none;
+    transition: width .18s ease, opacity .12s ease;
+  }
+  .tab.show { opacity: 1; }
+  .verb .row.on { color: var(--white); }
 
   /* Bottom band: era under the subject column, entry under the verb column, anchored to the bottom. */
   .entry {
@@ -80,6 +91,7 @@
 <!-- artifact:body -->
 <main class="page">
   <section class="pickers" aria-label="Build a sentence">
+    <div class="tab" id="tab" aria-hidden="true"></div>
     <div class="col subject" id="subject" tabindex="0" role="listbox" aria-label="Subject"></div>
     <div class="col verb" id="verb" tabindex="0" role="listbox" aria-label="Verb"></div>
     <div class="col object" id="object" tabindex="0" role="listbox" aria-label="Object"></div>
@@ -125,6 +137,7 @@
         rows.push(r);
       }
       draw();
+      if (pos === target) el.dispatchEvent(new Event("settle"));
     }
 
     function draw() {
@@ -150,11 +163,13 @@
       draw();
       const pick = wrap(Math.round(target));
       if (pos === target && pick !== lastPick) { lastPick = pick; onPick(pick); }
+      if (pos === target) el.dispatchEvent(new Event("settle"));
       if (pos !== target) requestAnimationFrame(tick);
       else running = false;
     }
     let running = false;
     function go(t, snap = true) {
+      el.dispatchEvent(new Event("move"));
       target = clamp(snap ? Math.round(t) : t);
       if (!running) { running = true; requestAnimationFrame(tick); }
     }
@@ -235,7 +250,23 @@
 
   const subject = picker(document.getElementById("subject"), SUBJECTS, SUBJECTS.length - 1, false, () => {});
   const object = picker(document.getElementById("object"), OBJECTS, 0, true, () => {});
-  const verbs = picker(document.getElementById("verb"), VERBS.map(v => v.word), startVerb, true, show);
+  const verbEl = document.getElementById("verb");
+  const tab = document.getElementById("tab");
+  // Fit the tab to the selected verb once the list stops; hide it while the list moves.
+  function fitTab() {
+    const row = verbEl.querySelector(".row.on");
+    if (!row || !row.firstChild) return;
+    const r = document.createRange();
+    r.selectNodeContents(row);
+    const pad = parseFloat(getComputedStyle(tab).left) - verbEl.offsetLeft;
+    const w = Math.min(r.getBoundingClientRect().width, row.clientWidth) - pad * 2;
+    tab.style.width = w + "px";
+    tab.classList.add("show");
+  }
+  verbEl.addEventListener("settle", fitTab);
+  verbEl.addEventListener("move", () => tab.classList.remove("show"));
+  document.fonts.ready.then(fitTab);
+  const verbs = picker(verbEl, VERBS.map(v => v.word), startVerb, true, show);
   show(startVerb);
 
   addEventListener("hashchange", () => { const i = fromHash(); if (i >= 0) verbs.set(i); });
