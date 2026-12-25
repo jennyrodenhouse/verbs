@@ -23,8 +23,8 @@
     --size: 24px;
     --row: calc(var(--size) * 1.8);  /* line-height 180% */
     --edge: 36px;       /* side margins */
-    --verb-x: 25%;      /* verb, entry and title column (Figma had 475 / 1440 = 33%) */
     --bar-x: 19.58%;    /* black bar: x 282 to 1160 of 1440 */
+    --verb-x: calc(var(--bar-x) + var(--edge));  /* verb, entry and title: same margin inside the bar as the first column has from the screen edge */
     --bar-end: 80.56%;
     --top: 47.66%;      /* white band: 488 / 1024 */
     color-scheme: light;
