@@ -89,6 +89,7 @@
     if (v.word === "clip") continue;          // drawn last, as data-i 259
     order.push(v.word);
     if (v.word === "buffer") order.push("bug");
+    // These were drawn twice; the second copies are removed from the SVG but keep their slot here.
     if (["drag", "embed", "like", "pull", "swipe", "tag"].includes(v.word)) order.push(v.word);
     if (v.word === "reward") order.push("right click");
     if (v.word === "steer") order.push("stop");
