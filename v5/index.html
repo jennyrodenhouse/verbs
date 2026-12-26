@@ -102,6 +102,8 @@
   const stop = s => /[.!?]$/.test(s.trim()) ? s.trim() : s.trim() + ".";
 
   let svg, home, view, selected = null;
+  // Start view, in drawing units. The window fits this whole box, whatever its shape.
+  const START = { x: 66, y: 253, w: 715, h: 547 };
 
   fetch("gesture.svg").then(r => r.text()).then(text => {
     stage.innerHTML = text;
@@ -114,7 +116,8 @@
     const bb = svg.querySelector("g").getBBox();
     const pad = Math.max(bb.width, bb.height) * 0.04;
     home = { x: bb.x - pad, y: bb.y - pad, w: bb.width + pad * 2, h: bb.height + pad * 2 };
-    setView({ ...home });
+    // Open zoomed in on the upper-left loop of the gesture; Fit shows the whole drawing.
+    setView({ ...START });
 
     const start = location.hash.slice(1);
     if (start) {
