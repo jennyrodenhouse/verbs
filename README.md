@@ -22,6 +22,7 @@ A single click waits about a quarter second to make sure it is not a double-clic
 - `/v2/`: split in two halves. Left, all 251 verbs from the sheet. Type in the top bar to filter the list (Enter picks the first match, Esc clears). Click a verb (or use the arrow keys) and the right side shows its definition and etymology. Gaps in the sheet show in gray. Interactions are paused in this version. Link to a verb with `#name`, e.g. `/v2/#hover`.
 - `/v3/`: built from the Figma frame. Three picker columns read as a sentence (subject, verb, object); the bottom row is the selection. Scroll, drag or click to pick. The black band below shows the verb's era (its date in computing) and its definition and etymology. Each verb's subject and object words come from the sheet's `Subjects` and `Objects` columns (comma-separated lists). Verbs with empty cells use the placeholder words from the Figma frame, set at the top of the script.
 - `/v4/`: v3 inverted. The black band with the site title and the definition and etymology is on top; the picker columns sit below it, with the selection on their top row under the black bar.
+- `/v5/`: the gesture drawing. Every verb is set along one curve; drag to pan, scroll or pinch to zoom. Click a word to turn it red and open its definition and etymology in a red panel over the right half (a bottom sheet on phones).
 
 ## Files
 
@@ -32,6 +33,7 @@ A single click waits about a quarter second to make sure it is not a double-clic
 - `v2/` the split version
 - `v3/` the sentence version from the Figma design
 - `v4/` v3 upside down: title and entry on top, pickers below
+- `v5/` gesture drawing (`gesture.svg`, outlined words keyed by `data-i`) with pan, zoom and a red entry panel
 - `scripts/export_verbs.py` regenerates the data
 
 ## Updating the data

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How To Do Things With Computers</title>
+<!-- artifact:start -->
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@1&display=swap">
+<!-- artifact:end -->
+<style>
+  :root {
+    --red: #eb3c00;
+    --black: #000;
+    --white: #fff;
+    --font: "Satoshi", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --m: 32px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--white); color: var(--black); font-family: var(--font); overflow: hidden; }
+
+  #stage { position: fixed; inset: 0; touch-action: none; cursor: grab; }
+  #stage.dragging { cursor: grabbing; }
+  #stage svg { width: 100%; height: 100%; display: block; }
+  #stage path { cursor: pointer; transition: fill .15s; stroke: transparent; stroke-width: 7; stroke-linejoin: round; pointer-events: visiblePainted; }
+  #stage path:hover { fill: #555; }
+  #stage path.on, #stage path.on:hover { fill: var(--red); }
+
+  h1 { position: fixed; top: var(--m); left: var(--m); margin: 0; font-size: 18px; font-weight: 700; pointer-events: none; }
+
+  #tools { position: fixed; left: var(--m); bottom: var(--m); display: flex; gap: 6px; }
+  #tools button {
+    font: 700 16px/1 var(--font); width: 36px; height: 36px; border: 1.5px solid var(--black);
+    background: var(--white); color: var(--black); cursor: pointer; padding: 0;
+  }
+  #tools button:hover { background: var(--black); color: var(--white); }
+  #tools #reset { width: auto; padding: 0 12px; font-size: 13px; }
+
+  #panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 50%;
+    background: var(--red); color: var(--black);
+    padding: var(--m); overflow-y: auto;
+    transform: translateX(100%); transition: transform .35s cubic-bezier(.2,.7,.2,1);
+  }
+  #panel.open { transform: none; }
+  #panel .word { font-size: clamp(48px, 7vw, 112px); font-weight: 700; line-height: .95; margin: 48px 0 40px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  #panel h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin: 32px 0 8px; }
+  #panel p { font-size: 22px; line-height: 1.25; margin: 0 0 .6em; max-width: 34em; }
+  #panel .date { font-weight: 700; }
+  #panel .missing { opacity: .55; }
+  #close {
+    position: absolute; top: calc(var(--m) - 8px); right: calc(var(--m) - 8px);
+    font: 400 36px/1 var(--font); background: none; border: 0; color: var(--black); cursor: pointer; padding: 4px 10px;
+  }
+
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; }
+
+  @media (max-width: 720px) {
+    :root { --m: 20px; }
+    #panel { top: auto; width: 100%; height: 62%; transform: translateY(100%); }
+    #panel .word { margin: 16px 0 24px; }
+    #panel p { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage" aria-label="Verb lexicon, drag to pan, scroll or pinch to zoom"></div>
+<div id="loading">Loading…</div>
+<h1>How To Do Things With Computers</h1>
+<div id="tools">
+  <button id="zin" aria-label="Zoom in">+</button>
+  <button id="zout" aria-label="Zoom out">−</button>
+  <button id="reset">Fit</button>
+</div>
+<aside id="panel" aria-live="polite">
+  <button id="close" aria-label="Close">×</button>
+  <div id="content"></div>
+</aside>
+
+<script src="../data/all-verbs.js"></script>
+<script>
+(() => {
+  // The art lists the lexicon alphabetically, with a few repeats and extras the data doesn't have.
+  // Rebuild that order so each path's data-i points at a verb.
+  const VERBS = window.ALL_VERBS;
+  const byWord = new Map(VERBS.map(v => [v.word, v]));
+  const order = [];
+  for (const v of VERBS) {
+    if (v.word === "clip") continue;          // drawn last, as data-i 259
+    order.push(v.word);
+    if (v.word === "buffer") order.push("bug");
+    if (["drag", "embed", "like", "pull", "swipe", "tag"].includes(v.word)) order.push(v.word);
+    if (v.word === "reward") order.push("right click");
+    if (v.word === "steer") order.push("stop");
+  }
+  order.push("clip");
+
+  const stage = document.getElementById("stage");
+  const panel = document.getElementById("panel");
+  const content = document.getElementById("content");
+  const slug = w => w.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const stop = s => /[.!?]$/.test(s.trim()) ? s.trim() : s.trim() + ".";
+
+  let svg, home, view, selected = null;
+
+  fetch("gesture.svg").then(r => r.text()).then(text => {
+    stage.innerHTML = text;
+    svg = stage.querySelector("svg");
+    svg.removeAttribute("style");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    document.getElementById("loading").remove();
+
+    // Crop to the drawing itself.
+    const bb = svg.querySelector("g").getBBox();
+    const pad = Math.max(bb.width, bb.height) * 0.04;
+    home = { x: bb.x - pad, y: bb.y - pad, w: bb.width + pad * 2, h: bb.height + pad * 2 };
+    setView({ ...home });
+
+    const start = location.hash.slice(1);
+    if (start) {
+      const i = order.findIndex(w => slug(w) === start);
+      if (i >= 0) select(svg.querySelector(`path[data-i="${i}"]`), false);
+    }
+  });
+
+  // ---- view box ----
+  function setView(v) {
+    view = v;
+    svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+  }
+  // Size of one screen pixel in drawing units, given preserveAspectRatio meet.
+  function scale() {
+    const r = stage.getBoundingClientRect();
+    return Math.max(view.w / r.width, view.h / r.height);
+  }
+  // Screen point -> drawing point.
+  function toArt(cx, cy) {
+    const r = stage.getBoundingClientRect(), s = scale();
+    return {
+      x: view.x + view.w / 2 + (cx - r.left - r.width / 2) * s,
+      y: view.y + view.h / 2 + (cy - r.top - r.height / 2) * s,
+    };
+  }
+  function zoomAt(cx, cy, k) {
+    const minW = home.w / 40, maxW = home.w * 3;
+    const w = Math.min(maxW, Math.max(minW, view.w / k));
+    k = view.w / w;
+    const p = toArt(cx, cy);
+    setView({
+      x: p.x - (p.x - view.x) / k,
+      y: p.y - (p.y - view.y) / k,
+      w: view.w / k,
+      h: view.h / k,
+    });
+  }
+  function animateTo(target, ms = 400) {
+    const from = { ...view }, t0 = performance.now();
+    const ease = t => 1 - Math.pow(1 - t, 3);
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), e = ease(t);
+      setView({
+        x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e,
+        w: from.w + (target.w - from.w) * e, h: from.h + (target.h - from.h) * e,
+      });
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const center = () => { const r = stage.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+  stage.addEventListener("wheel", e => {
+    if (!svg) return;
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomAt(e.clientX, e.clientY, Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
+
+  // ---- pointer: drag to pan, two fingers to pinch, tap to pick ----
+  const pts = new Map();
+  let moved = 0, pinchDist = 0, downTarget = null;
+  stage.addEventListener("pointerdown", e => {
+    if (!svg) return;
+    stage.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { moved = 0; downTarget = e.target; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); moved = 99; }
+  });
+  stage.addEventListener("pointermove", e => {
+    const prev = pts.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    if (pts.size === 1) {
+      const dx = cur.x - prev.x, dy = cur.y - prev.y;
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 4) stage.classList.add("dragging");
+      const s = scale();
+      setView({ ...view, x: view.x - dx * s, y: view.y - dy * s });
+    } else if (pts.size === 2) {
+      pts.set(e.pointerId, cur);
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const pmx = mx - (cur.x - prev.x) / 2, pmy = my - (cur.y - prev.y) / 2;
+      const s = scale();
+      setView({ ...view, x: view.x - (mx - pmx) * s, y: view.y - (my - pmy) * s });
+      if (pinchDist) zoomAt(mx, my, d / pinchDist);
+      pinchDist = d;
+      return;
+    }
+    pts.set(e.pointerId, cur);
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size === 0) {
+      stage.classList.remove("dragging");
+      if (moved <= 4 && e.type === "pointerup") {
+        const path = downTarget && downTarget.closest && downTarget.closest("path[data-i]");
+        if (path) select(path, true); else close();
+      }
+    }
+    if (pts.size < 2) pinchDist = 0;
+  };
+  stage.addEventListener("pointerup", up);
+  stage.addEventListener("pointercancel", up);
+
+  document.getElementById("zin").onclick = () => zoomAt(...center(), 1.5);
+  document.getElementById("zout").onclick = () => zoomAt(...center(), 1 / 1.5);
+  document.getElementById("reset").onclick = () => animateTo({ ...home });
+  document.getElementById("close").onclick = close;
+  addEventListener("keydown", e => {
+    if (e.key === "Escape") close();
+    if (e.key === "+" || e.key === "=") zoomAt(...center(), 1.25);
+    if (e.key === "-") zoomAt(...center(), 0.8);
+    if (e.key === "0") animateTo({ ...home });
+  });
+
+  // ---- selection ----
+  function select(path, nudge) {
+    if (!path) return;
+    if (selected) selected.classList.remove("on");
+    selected = path;
+    path.classList.add("on");
+    const word = order[+path.dataset.i] || "";
+    render(word);
+    panel.classList.add("open");
+    history.replaceState(null, "", "#" + slug(word));
+    if (nudge) keepVisible(path);
+  }
+  function close() {
+    if (selected) selected.classList.remove("on");
+    selected = null;
+    panel.classList.remove("open");
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  // If the picked word ends up under the panel, slide the art so it sits in the open half.
+  function keepVisible(path) {
+    const r = stage.getBoundingClientRect(), pb = path.getBoundingClientRect();
+    const mobile = innerWidth <= 720;
+    const cx = pb.left + pb.width / 2, cy = pb.top + pb.height / 2;
+    let tx = cx, ty = cy;
+    if (!mobile && cx > r.width * 0.5 - 24) tx = r.width * 0.25;
+    if (mobile && cy > r.height * 0.38 - 24) ty = r.height * 0.19;
+    if (tx === cx && ty === cy) return;
+    const s = scale();
+    animateTo({ ...view, x: view.x + (cx - tx) * s, y: view.y + (cy - ty) * s });
+  }
+
+  function render(word) {
+    const v = byWord.get(word);
+    const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+    const out = [el("div", word, "word")];
+    out.push(el("h2", "Definition"));
+    out.push(v && v.definition ? el("p", stop(v.definition)) : el("p", "Not in the lexicon yet.", "missing"));
+    out.push(el("h2", "Etymology"));
+    if (v && (v.dateOrigin || v.origin)) {
+      const p = el("p", "");
+      if (v.dateOrigin) p.append(el("span", stop(v.dateOrigin) + " ", "date"));
+      if (v.origin) p.append(stop(v.origin));
+      out.push(p);
+    } else out.push(el("p", "Not in the lexicon yet.", "missing"));
+    content.replaceChildren(...out);
+    panel.scrollTop = 0;
+  }
+})();
+</script>
+</body>
+</html>
