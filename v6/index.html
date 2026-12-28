@@ -40,7 +40,7 @@
 
   /* Definition and etymology, set on the canvas in the verbs' own face and size. */
   #entry rect { fill: var(--bg); pointer-events: none; }
-  #entry text { font-family: "Figtree", sans-serif; font-size: 20px; fill: var(--red); pointer-events: none; }
+  #entry text { font-family: "Figtree", sans-serif; font-size: 17px; fill: var(--red); pointer-events: none; }
 
   #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; }
 
@@ -242,9 +242,9 @@
     history.replaceState(null, "", location.pathname + location.search);
   }
 
-  const SIZE = 20;          // matches the outlined verbs (Figtree at about 20 drawing units)
-  const LEAD = 25;          // line height
-  const WIDTH = 300;        // measure of the text block
+  const SIZE = 17;          // a notch under the outlined verbs (Figtree at about 20 drawing units)
+  const LEAD = 21;          // line height
+  const WIDTH = 260;        // measure of the text block
   const GAP = 14;           // space between the word and the text
   const PAD = 8;            // background behind the text, so it stays readable over nearby verbs
 
