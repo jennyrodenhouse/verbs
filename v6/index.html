@@ -14,11 +14,12 @@
     --red: #eb3c00;
     --black: #000;
     --white: #fff;
+    --bg: #f1f8fd;          /* faint sky blue */
     --font: "Satoshi", "Helvetica Neue", Helvetica, Arial, sans-serif;
     --m: 32px;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--white); color: var(--black); font-family: var(--font); overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--black); font-family: var(--font); overflow: hidden; }
 
   #stage { position: fixed; inset: 0; touch-action: none; cursor: grab; }
   #stage.dragging { cursor: grabbing; }
@@ -32,12 +33,13 @@
   #tools { position: fixed; left: var(--m); bottom: var(--m); display: flex; gap: 6px; }
   #tools button {
     font: 700 16px/1 var(--font); width: 36px; height: 36px; border: 1.5px solid var(--black);
-    background: var(--white); color: var(--black); cursor: pointer; padding: 0;
+    background: var(--bg); color: var(--black); cursor: pointer; padding: 0;
   }
-  #tools button:hover { background: var(--black); color: var(--white); }
+  #tools button:hover { background: var(--black); color: var(--bg); }
   #tools #reset { width: auto; padding: 0 12px; font-size: 13px; }
 
   /* Definition and etymology, set on the canvas in the verbs' own face and size. */
+  #entry rect { fill: var(--bg); pointer-events: none; }
   #entry text { font-family: "Figtree", sans-serif; font-size: 20px; fill: var(--red); pointer-events: none; }
 
   #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; }
@@ -238,8 +240,9 @@
 
   const SIZE = 20;          // matches the outlined verbs (Figtree at about 20 drawing units)
   const LEAD = 25;          // line height
-  const WIDTH = 380;        // measure of the text block
-  const GAP = 36;           // space between the drawing and the text
+  const WIDTH = 300;        // measure of the text block
+  const GAP = 14;           // space between the word and the text
+  const PAD = 8;            // background behind the text, so it stays readable over nearby verbs
 
   // Split text into lines that fit WIDTH, measured in the live SVG.
   function wrap(textEl, str, x, y0) {
@@ -263,7 +266,7 @@
     return y;
   }
 
-  // Put the entry beside the whole group of verbs, on the side nearest the picked word.
+  // Put the entry right next to the picked word, on whichever side covers the fewest other verbs.
   function placeEntry(path, word) {
     if (entry) entry.remove();
     const v = byWord.get(word);
@@ -275,27 +278,40 @@
     const NS = "http://www.w3.org/2000/svg";
     entry = document.createElementNS(NS, "g");
     entry.id = "entry";
+    const bg = document.createElementNS(NS, "rect");
     const text = document.createElementNS(NS, "text");
-    entry.append(text);
+    entry.append(bg, text);
     svg.append(entry);
     let y = wrap(text, def, 0, SIZE);
     y = wrap(text, ety, 0, y + LEAD * 0.6);
-    const bw = text.getBBox().width, bh = y - LEAD + SIZE * 0.3;
+    const tb = text.getBBox();
+    bg.setAttribute("x", tb.x - PAD); bg.setAttribute("y", tb.y - PAD);
+    bg.setAttribute("width", tb.width + PAD * 2); bg.setAttribute("height", tb.height + PAD * 2);
+    const bw = tb.width + PAD * 2, bh = tb.height + PAD * 2;   // block size
+    const ox = tb.x - PAD, oy = tb.y - PAD;                     // block corner relative to the text origin
 
-    const D = art.getBBox(), W = wordBox(path);
-    const wx = W.x + W.width / 2, wy = W.y + W.height / 2;
-    const rx = (wx - (D.x + D.width / 2)) / (D.width / 2);
-    const ry = (wy - (D.y + D.height / 2)) / (D.height / 2);
-    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-    let x, top;
-    if (Math.abs(rx) >= Math.abs(ry)) {
-      x = rx < 0 ? D.x - GAP - bw : D.x + D.width + GAP;
-      top = clamp(wy - bh / 2, D.y, D.y + D.height - bh);
-    } else {
-      top = ry < 0 ? D.y - GAP - bh : D.y + D.height + GAP;
-      x = clamp(wx - bw / 2, D.x, D.x + D.width - bw);
-    }
-    entry.setAttribute("transform", `translate(${x} ${top})`);
+    const W = wordBox(path);
+    const L = W.x, R = W.x + W.width, T = W.y, B = W.y + W.height;
+    const mx = (L + R) / 2, my = (T + B) / 2;
+    // Candidate corners for the block: right, left, below, above, then the four diagonals.
+    const spots = [
+      [R + GAP, my - bh / 2], [L - GAP - bw, my - bh / 2],
+      [mx - bw / 2, B + GAP], [mx - bw / 2, T - GAP - bh],
+      [R + GAP, T], [R + GAP, B - bh], [L - GAP - bw, T], [L - GAP - bw, B - bh],
+      [L, B + GAP], [R - bw, B + GAP], [L, T - GAP - bh], [R - bw, T - GAP - bh],
+    ];
+    const others = [...art.querySelectorAll("path[data-i]")].filter(p => p !== path).map(wordBox);
+    const cover = (x, y) => others.reduce((sum, o) => {
+      const w = Math.min(x + bw, o.x + o.width) - Math.max(x, o.x);
+      const h = Math.min(y + bh, o.y + o.height) - Math.max(y, o.y);
+      return w > 0 && h > 0 ? sum + w * h : sum;
+    }, 0);
+    let best = spots[0], score = Infinity;
+    spots.forEach(([x, y], k) => {
+      const c = cover(x, y) * (1 + k * 0.02);   // small tie-break toward the first, most natural spots
+      if (c < score) { score = c; best = [x, y]; }
+    });
+    entry.setAttribute("transform", `translate(${best[0] - ox} ${best[1] - oy})`);
   }
 
   // A path's box in drawing units, including its own nudge.
