@@ -86,7 +86,11 @@
   // Start view, in drawing units. The window fits this whole box, whatever its shape.
   const START = { x: 66, y: 253, w: 715, h: 547 };
 
-  fetch("gesture.svg").then(r => r.text()).then(text => {
+  // The entry text is set in Figtree, the face the verbs were outlined from, at their size.
+  // Load it before anything is clicked, so the text never measures or shows in a fallback face.
+  const figtree = document.fonts.load('20px "Figtree"').catch(() => {});
+
+  Promise.all([fetch("gesture.svg").then(r => r.text()), figtree]).then(([text]) => {
     stage.innerHTML = text;
     svg = stage.querySelector("svg");
     svg.removeAttribute("style");
