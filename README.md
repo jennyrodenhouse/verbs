@@ -24,6 +24,7 @@ A single click waits about a quarter second to make sure it is not a double-clic
 - `/v4/`: v3 inverted. The black band with the site title and the definition and etymology is on top; the picker columns sit below it, with the selection on their top row under the black bar.
 - `/v5/`: the gesture drawing. Every verb is set along one curve; drag to pan, scroll or pinch to zoom. Click a word to turn it red and open its definition and etymology in a red panel over the right half (a bottom sheet on phones).
 - `/v6/`: v5 without the side panel, on a faint sky-blue ground. Clicking a verb turns it red and sets its definition and etymology in red on the canvas, right next to the word, at the same size and face as the verbs (Figtree). It picks the side (right, left, below, above or a corner) that covers the fewest other verbs, and a patch of background behind the text keeps it readable where it does cover some.
+- `/v7/`: v6 with imagery. A verb can have a picture (`IMAGES` near the top of the script, files in `v7/img/`) that fills the whole site behind the drawing while the verb is picked. Test: `boot` shows the Munchausen plate of the baron pulling himself out of the bog, `/v7/#boot`.
 
 ## Files
 
@@ -36,6 +37,7 @@ A single click waits about a quarter second to make sure it is not a double-clic
 - `v4/` v3 upside down: title and entry on top, pickers below
 - `v5/` gesture drawing (`gesture.svg`, outlined words keyed by `data-i`) with pan, zoom and a red entry panel
 - `v6/` v5 with the entry set on the canvas instead of a panel
+- `v7/` v6 plus per-verb background images
 - `scripts/export_verbs.py` regenerates the data
 
 ## Updating the data
