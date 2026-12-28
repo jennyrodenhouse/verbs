@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How To Do Things With Computers</title>
+<!-- artifact:start -->
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@1&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400&display=swap">
+<!-- artifact:end -->
+<style>
+  :root {
+    --red: #eb3c00;
+    --black: #000;
+    --white: #fff;
+    --font: "Satoshi", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --m: 32px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--white); color: var(--black); font-family: var(--font); overflow: hidden; }
+
+  #stage { position: fixed; inset: 0; touch-action: none; cursor: grab; }
+  #stage.dragging { cursor: grabbing; }
+  #stage svg { width: 100%; height: 100%; display: block; }
+  #stage path { cursor: pointer; transition: fill .15s; stroke: transparent; stroke-width: 7; stroke-linejoin: round; pointer-events: visiblePainted; }
+  #stage path:hover { fill: #555; }
+  #stage path.on, #stage path.on:hover { fill: var(--red); }
+
+  h1 { position: fixed; top: var(--m); left: var(--m); margin: 0; font-size: 18px; font-weight: 700; color: var(--red); pointer-events: none; }
+
+  #tools { position: fixed; left: var(--m); bottom: var(--m); display: flex; gap: 6px; }
+  #tools button {
+    font: 700 16px/1 var(--font); width: 36px; height: 36px; border: 1.5px solid var(--black);
+    background: var(--white); color: var(--black); cursor: pointer; padding: 0;
+  }
+  #tools button:hover { background: var(--black); color: var(--white); }
+  #tools #reset { width: auto; padding: 0 12px; font-size: 13px; }
+
+  /* Definition and etymology, set on the canvas in the verbs' own face and size. */
+  #entry text { font-family: "Figtree", sans-serif; font-size: 20px; fill: var(--red); pointer-events: none; }
+
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; }
+
+  @media (max-width: 720px) {
+    :root { --m: 20px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage" aria-label="Verb lexicon, drag to pan, scroll or pinch to zoom"></div>
+<div id="loading">Loading…</div>
+<h1>How To Do Things With Computers</h1>
+<div id="tools">
+  <button id="zin" aria-label="Zoom in">+</button>
+  <button id="zout" aria-label="Zoom out">−</button>
+  <button id="reset">Fit</button>
+</div>
+
+<script src="../data/all-verbs.js"></script>
+<script>
+(() => {
+  // The art lists the lexicon alphabetically, with a few repeats and extras the data doesn't have.
+  // Rebuild that order so each path's data-i points at a verb.
+  const VERBS = window.ALL_VERBS;
+  const byWord = new Map(VERBS.map(v => [v.word, v]));
+  const order = [];
+  for (const v of VERBS) {
+    if (v.word === "clip") continue;          // drawn last, as data-i 259
+    order.push(v.word);
+    if (v.word === "buffer") order.push("bug");
+    // These were drawn twice; the second copies are removed from the SVG but keep their slot here.
+    if (["drag", "embed", "like", "pull", "swipe", "tag"].includes(v.word)) order.push(v.word);
+    if (v.word === "reward") order.push("right click");
+    if (v.word === "steer") order.push("stop");
+  }
+  order.push("clip");
+
+  const stage = document.getElementById("stage");
+  const slug = w => w.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const stop = s => /[.!?]$/.test(s.trim()) ? s.trim() : s.trim() + ".";
+
+  let svg, art, home, view, selected = null, entry = null;
+  // Start view, in drawing units. The window fits this whole box, whatever its shape.
+  const START = { x: 66, y: 253, w: 715, h: 547 };
+
+  fetch("gesture.svg").then(r => r.text()).then(text => {
+    stage.innerHTML = text;
+    svg = stage.querySelector("svg");
+    svg.removeAttribute("style");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    document.getElementById("loading").remove();
+
+    // Crop to the drawing itself.
+    art = svg.querySelector("g");
+    const bb = art.getBBox();
+    const pad = Math.max(bb.width, bb.height) * 0.04;
+    home = { x: bb.x - pad, y: bb.y - pad, w: bb.width + pad * 2, h: bb.height + pad * 2 };
+    // Open zoomed in on the upper-left loop of the gesture; Fit shows the whole drawing.
+    setView({ ...START });
+
+    const start = location.hash.slice(1);
+    if (start) {
+      const i = order.findIndex(w => slug(w) === start);
+      if (i >= 0) select(svg.querySelector(`path[data-i="${i}"]`), false);
+    }
+  });
+
+  // ---- view box ----
+  function setView(v) {
+    view = v;
+    svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+  }
+  // Size of one screen pixel in drawing units, given preserveAspectRatio meet.
+  function scale() {
+    const r = stage.getBoundingClientRect();
+    return Math.max(view.w / r.width, view.h / r.height);
+  }
+  // Screen point -> drawing point.
+  function toArt(cx, cy) {
+    const r = stage.getBoundingClientRect(), s = scale();
+    return {
+      x: view.x + view.w / 2 + (cx - r.left - r.width / 2) * s,
+      y: view.y + view.h / 2 + (cy - r.top - r.height / 2) * s,
+    };
+  }
+  function zoomAt(cx, cy, k) {
+    const minW = home.w / 40, maxW = home.w * 3;
+    const w = Math.min(maxW, Math.max(minW, view.w / k));
+    k = view.w / w;
+    const p = toArt(cx, cy);
+    setView({
+      x: p.x - (p.x - view.x) / k,
+      y: p.y - (p.y - view.y) / k,
+      w: view.w / k,
+      h: view.h / k,
+    });
+  }
+  function animateTo(target, ms = 400) {
+    const from = { ...view }, t0 = performance.now();
+    const ease = t => 1 - Math.pow(1 - t, 3);
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), e = ease(t);
+      setView({
+        x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e,
+        w: from.w + (target.w - from.w) * e, h: from.h + (target.h - from.h) * e,
+      });
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const center = () => { const r = stage.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+  stage.addEventListener("wheel", e => {
+    if (!svg) return;
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomAt(e.clientX, e.clientY, Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
+
+  // ---- pointer: drag to pan, two fingers to pinch, tap to pick ----
+  const pts = new Map();
+  let moved = 0, pinchDist = 0, downTarget = null;
+  stage.addEventListener("pointerdown", e => {
+    if (!svg) return;
+    stage.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { moved = 0; downTarget = e.target; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); moved = 99; }
+  });
+  stage.addEventListener("pointermove", e => {
+    const prev = pts.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    if (pts.size === 1) {
+      const dx = cur.x - prev.x, dy = cur.y - prev.y;
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 4) stage.classList.add("dragging");
+      const s = scale();
+      setView({ ...view, x: view.x - dx * s, y: view.y - dy * s });
+    } else if (pts.size === 2) {
+      pts.set(e.pointerId, cur);
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const pmx = mx - (cur.x - prev.x) / 2, pmy = my - (cur.y - prev.y) / 2;
+      const s = scale();
+      setView({ ...view, x: view.x - (mx - pmx) * s, y: view.y - (my - pmy) * s });
+      if (pinchDist) zoomAt(mx, my, d / pinchDist);
+      pinchDist = d;
+      return;
+    }
+    pts.set(e.pointerId, cur);
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size === 0) {
+      stage.classList.remove("dragging");
+      if (moved <= 4 && e.type === "pointerup") {
+        const path = downTarget && downTarget.closest && downTarget.closest("path[data-i]");
+        if (path) select(path, true); else close();
+      }
+    }
+    if (pts.size < 2) pinchDist = 0;
+  };
+  stage.addEventListener("pointerup", up);
+  stage.addEventListener("pointercancel", up);
+
+  document.getElementById("zin").onclick = () => zoomAt(...center(), 1.5);
+  document.getElementById("zout").onclick = () => zoomAt(...center(), 1 / 1.5);
+  document.getElementById("reset").onclick = () => animateTo({ ...home });
+  addEventListener("keydown", e => {
+    if (e.key === "Escape") close();
+    if (e.key === "+" || e.key === "=") zoomAt(...center(), 1.25);
+    if (e.key === "-") zoomAt(...center(), 0.8);
+    if (e.key === "0") animateTo({ ...home });
+  });
+
+  // ---- selection ----
+  function select(path, focus) {
+    if (!path) return;
+    if (selected) selected.classList.remove("on");
+    selected = path;
+    path.classList.add("on");
+    const word = order[+path.dataset.i] || "";
+    placeEntry(path, word);
+    history.replaceState(null, "", "#" + slug(word));
+    if (focus) showBoth(path); else showBoth(path, 0);
+  }
+  function close() {
+    if (selected) selected.classList.remove("on");
+    selected = null;
+    if (entry) entry.remove();
+    entry = null;
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+
+  const SIZE = 20;          // matches the outlined verbs (Figtree at about 20 drawing units)
+  const LEAD = 25;          // line height
+  const WIDTH = 380;        // measure of the text block
+  const GAP = 36;           // space between the drawing and the text
+
+  // Split text into lines that fit WIDTH, measured in the live SVG.
+  function wrap(textEl, str, x, y0) {
+    const lines = [];
+    let line = "", y = y0;
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+    textEl.append(t);
+    for (const w of str.split(/\s+/)) {
+      const test = line ? line + " " + w : w;
+      t.textContent = test;
+      if (t.getComputedTextLength() > WIDTH && line) { lines.push(line); line = w; }
+      else line = test;
+    }
+    if (line) lines.push(line);
+    t.remove();
+    for (const l of lines) {
+      const s = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+      s.setAttribute("x", x); s.setAttribute("y", y); s.textContent = l;
+      textEl.append(s); y += LEAD;
+    }
+    return y;
+  }
+
+  // Put the entry beside the whole group of verbs, on the side nearest the picked word.
+  function placeEntry(path, word) {
+    if (entry) entry.remove();
+    const v = byWord.get(word);
+    const def = v && v.definition ? stop(v.definition) : "No definition yet.";
+    const ety = v && (v.dateOrigin || v.origin)
+      ? [v.dateOrigin, v.origin].filter(Boolean).map(stop).join(" ")
+      : "No etymology yet.";
+
+    const NS = "http://www.w3.org/2000/svg";
+    entry = document.createElementNS(NS, "g");
+    entry.id = "entry";
+    const text = document.createElementNS(NS, "text");
+    entry.append(text);
+    svg.append(entry);
+    let y = wrap(text, def, 0, SIZE);
+    y = wrap(text, ety, 0, y + LEAD * 0.6);
+    const bw = text.getBBox().width, bh = y - LEAD + SIZE * 0.3;
+
+    const D = art.getBBox(), W = wordBox(path);
+    const wx = W.x + W.width / 2, wy = W.y + W.height / 2;
+    const rx = (wx - (D.x + D.width / 2)) / (D.width / 2);
+    const ry = (wy - (D.y + D.height / 2)) / (D.height / 2);
+    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+    let x, top;
+    if (Math.abs(rx) >= Math.abs(ry)) {
+      x = rx < 0 ? D.x - GAP - bw : D.x + D.width + GAP;
+      top = clamp(wy - bh / 2, D.y, D.y + D.height - bh);
+    } else {
+      top = ry < 0 ? D.y - GAP - bh : D.y + D.height + GAP;
+      x = clamp(wx - bw / 2, D.x, D.x + D.width - bw);
+    }
+    entry.setAttribute("transform", `translate(${x} ${top})`);
+  }
+
+  // A path's box in drawing units, including its own nudge.
+  function wordBox(path) {
+    const b = path.getBBox(), m = (path.getAttribute("transform") || "").match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+    return m ? { x: b.x + +m[1], y: b.y + +m[2], width: b.width, height: b.height } : b;
+  }
+
+  // Frame the picked word and its entry together.
+  function showBoth(path, ms = 500) {
+    const W = wordBox(path), E = entry.getBBox();
+    const t = entry.transform.baseVal.consolidate().matrix;
+    const ex = E.x + t.e, ey = E.y + t.f;
+    const x0 = Math.min(W.x, ex), y0 = Math.min(W.y, ey);
+    const x1 = Math.max(W.x + W.width, ex + E.width), y1 = Math.max(W.y + W.height, ey + E.height);
+    const pad = 40;
+    const target = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+    // never zoom in past the current level just to frame it
+    if (target.w < view.w && target.h < view.h) {
+      const cx = target.x + target.w / 2, cy = target.y + target.h / 2;
+      target.w = view.w; target.h = view.h; target.x = cx - view.w / 2; target.y = cy - view.h / 2;
+    }
+    if (ms) animateTo(target, ms); else setView(target);
+  }
+})();
+</script>
+</body>
+</html>
