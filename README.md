@@ -39,6 +39,7 @@ A single click waits about a quarter second to make sure it is not a double-clic
 - `v6/` v5 with the entry set on the canvas instead of a panel
 - `v7/` v6 plus per-verb background images
 - `scripts/export_verbs.py` regenerates the data
+- `data/website-text.js` the updated "website text" sheet (198 verbs, with imagery, sense, users, actors and stories); `scripts/export_website_text.py` regenerates it
 
 ## Updating the data
 
