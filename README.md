@@ -25,6 +25,7 @@ A single click waits about a quarter second to make sure it is not a double-clic
 - `/v5/`: the gesture drawing. Every verb is set along one curve; drag to pan, scroll or pinch to zoom. Click a word to turn it red and open its definition and etymology in a red panel over the right half (a bottom sheet on phones).
 - `/v6/`: v5 without the side panel, on a faint sky-blue ground. Clicking a verb turns it red and sets its definition and etymology in red on the canvas, right next to the word, at the same size and face as the verbs (Figtree). It picks the side (right, left, below, above or a corner) that covers the fewest other verbs, and a patch of background behind the text keeps it readable where it does cover some.
 - `/v7/`: v6 with imagery. A verb can have a picture (`IMAGES` near the top of the script, files in `v7/img/`) that fills the whole site behind the drawing while the verb is picked. The definition and etymology sit on a soft, uneven oval with a feathered edge, and a smaller one sits under the picked word. Both take one of the lighter tones from the picture right behind the text, and update as you pan; verbs without a picture use pale blue. Tests: `boot` (Bichard, Munchausen plate, `/v7/#boot`) and `trash` (Rackham, Þórr and Skrýmir, `/v7/#trash`). Each picture has a small credit beside the Fit button.
+- `/v8/`: v7 on the updated website text sheet (198 verbs). The drawing is patched to match: the 75 words the sheet dropped are gone, and the 19 new verbs (annotate, ban, checkout, dismiss, export, focus, import, install, label, launch, lint, log in/out, nudge, phish, purge, request, score, touch, track) are set in Figtree outlines in freed spots, at the angle of the word they replace. Words carry their verb in `data-w`. Pictures: boot, trash and annotate.
 
 ## Files
 
@@ -38,6 +39,7 @@ A single click waits about a quarter second to make sure it is not a double-clic
 - `v5/` gesture drawing (`gesture.svg`, outlined words keyed by `data-i`) with pan, zoom and a red entry panel
 - `v6/` v5 with the entry set on the canvas instead of a panel
 - `v7/` v6 plus per-verb background images
+- `v8/` v7 on the new sheet, with the drawing patched to its verb list
 - `scripts/export_verbs.py` regenerates the data
 - `data/website-text.js` the updated "website text" sheet (198 verbs, with imagery, sense, users, actors and stories); `scripts/export_website_text.py` regenerates it
 
