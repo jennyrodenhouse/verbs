@@ -45,7 +45,8 @@
   #tools #reset { width: auto; padding: 0 12px; font-size: 13px; }
 
   /* Definition and etymology, set on the canvas in the verbs' own face and size. */
-  #entry rect { fill: #d4e5ff; pointer-events: none; }
+  /* Soft, hand-drawn-looking ovals behind the entry and the picked word. */
+  .blob { pointer-events: none; transition: fill .4s; }
   #entry text { font-family: "Figtree", sans-serif; font-size: 17px; fill: var(--red); pointer-events: none; }
 
   #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; }
@@ -118,6 +119,10 @@
 
     // Crop to the drawing itself.
     art = svg.querySelector("g");
+    // Feathered edge for the ovals.
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    defs.innerHTML = '<filter id="feather" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>';
+    svg.prepend(defs);
     const bb = art.getBBox();
     const pad = Math.max(bb.width, bb.height) * 0.04;
     home = { x: bb.x - pad, y: bb.y - pad, w: bb.width + pad * 2, h: bb.height + pad * 2 };
@@ -134,6 +139,7 @@
   // ---- view box ----
   function setView(v) {
     view = v;
+    if (typeof tint === "function" && entry) tint(150);
     svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
   }
   // Size of one screen pixel in drawing units, given preserveAspectRatio meet.
@@ -249,16 +255,19 @@
     selected = path;
     path.classList.add("on");
     const word = order[+path.dataset.i] || "";
-    placeEntry(path, word);
     setBackdrop(word);
+    placeEntry(path, word);
     history.replaceState(null, "", "#" + slug(word));
     if (focus) showBoth(path); else showBoth(path, 0);
+    tint(focus ? 520 : 0);
   }
   function close() {
     if (selected) selected.classList.remove("on");
     selected = null;
     if (entry) entry.remove();
     entry = null;
+    if (wordBlob) wordBlob.remove();
+    wordBlob = null;
     setBackdrop(null);
     history.replaceState(null, "", location.pathname + location.search);
   }
@@ -267,7 +276,7 @@
   const LEAD = 21;          // line height
   const WIDTH = 260;        // measure of the text block
   const GAP = 14;           // space between the word and the text
-  const PAD = 8;            // background behind the text, so it stays readable over nearby verbs
+  const PAD = 10;           // extra room for the oval around the text
 
   // Split text into lines that fit WIDTH, measured in the live SVG.
   function wrap(textEl, str, x, y0) {
@@ -303,17 +312,25 @@
     const NS = "http://www.w3.org/2000/svg";
     entry = document.createElementNS(NS, "g");
     entry.id = "entry";
-    const bg = document.createElementNS(NS, "rect");
+    const bg = document.createElementNS(NS, "path");
+    bg.setAttribute("class", "blob");
+    bg.setAttribute("filter", "url(#feather)");
     const text = document.createElementNS(NS, "text");
     entry.append(bg, text);
     svg.append(entry);
     let y = wrap(text, def, 0, SIZE);
     y = wrap(text, ety, 0, y + LEAD * 0.6);
     const tb = text.getBBox();
-    bg.setAttribute("x", tb.x - PAD); bg.setAttribute("y", tb.y - PAD);
-    bg.setAttribute("width", tb.width + PAD * 2); bg.setAttribute("height", tb.height + PAD * 2);
-    const bw = tb.width + PAD * 2, bh = tb.height + PAD * 2;   // block size
-    const ox = tb.x - PAD, oy = tb.y - PAD;                     // block corner relative to the text origin
+    // An uneven oval a little wider than the text, so the words sit inside its solid middle.
+    // An ellipse through the text block's corners is 1.41x its half-size; a bit more covers the wobble.
+    const erx = tb.width * 0.74 + PAD, ery = tb.height * 0.74 + PAD;
+    const ecx = tb.x + tb.width / 2, ecy = tb.y + tb.height / 2;
+    bg.setAttribute("d", blob(ecx, ecy, erx, ery, 0, seedOf(word)));
+    entryBlob = bg;
+    // Place by the oval's own size (plus its feathered edge), so it never lands on the picked word.
+    const F = 12;
+    const bw = (erx + F) * 2, bh = (ery + F) * 2;
+    const ox = ecx - erx - F, oy = ecy - ery - F;
 
     const W = wordBox(path);
     const L = W.x, R = W.x + W.width, T = W.y, B = W.y + W.height;
@@ -337,6 +354,115 @@
       if (c < score) { score = c; best = [x, y]; }
     });
     entry.setAttribute("transform", `translate(${best[0] - ox} ${best[1] - oy})`);
+
+    // A smaller oval of the same colour under the picked word itself, turned to follow it.
+    if (wordBlob) wordBlob.remove();
+    const a = axis(path);
+    wordBlob = document.createElementNS(NS, "path");
+    wordBlob.setAttribute("class", "blob");
+    wordBlob.setAttribute("filter", "url(#feather)");
+    wordBlob.setAttribute("d", blob(a.x, a.y, a.len / 2 + 20, a.thick / 2 + 18, a.angle, seedOf(word) + 7));
+    svg.insertBefore(wordBlob, art);
+  }
+
+  let entryBlob = null, wordBlob = null;
+
+  // ---- ovals ----
+  const seedOf = w => [...w].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  function rand(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+
+  // A closed, slightly lumpy oval through 10 points, smoothed into curves.
+  function blob(cx, cy, rx, ry, angle, seed) {
+    const r = rand(seed), n = 10, pts = [];
+    const turn = angle * Math.PI / 180, c = Math.cos(turn), s = Math.sin(turn);
+    const phase = r() * Math.PI * 2;
+    for (let k = 0; k < n; k++) {
+      const t = phase + k / n * Math.PI * 2;
+      const wob = 0.86 + r() * 0.24;
+      const x = Math.cos(t) * rx * wob, y = Math.sin(t) * ry * wob;
+      pts.push([cx + x * c - y * s, cy + x * s + y * c]);
+    }
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let k = 0; k < n; k++) {
+      const p0 = pts[(k - 1 + n) % n], p1 = pts[k], p2 = pts[(k + 1) % n], p3 = pts[(k + 2) % n];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    return d + "Z";
+  }
+
+  // Centre, direction and size of a word, from points along its outline.
+  function axis(path) {
+    const m = (path.getAttribute("transform") || "").match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+    const dx = m ? +m[1] : 0, dy = m ? +m[2] : 0;
+    const L = path.getTotalLength(), pts = [];
+    for (let t = 0; t < L; t += L / 300) { const q = path.getPointAtLength(t); pts.push([q.x + dx, q.y + dy]); }
+    const n = pts.length, mx = pts.reduce((a, q) => a + q[0], 0) / n, my = pts.reduce((a, q) => a + q[1], 0) / n;
+    let a = 0, b = 0, c = 0;
+    for (const [x, y] of pts) { a += (x - mx) ** 2; b += (x - mx) * (y - my); c += (y - my) ** 2; }
+    const th = 0.5 * Math.atan2(2 * b, a - c), ux = Math.cos(th), uy = Math.sin(th);
+    let lo = 1e9, hi = -1e9, lo2 = 1e9, hi2 = -1e9;
+    for (const [x, y] of pts) {
+      const u = (x - mx) * ux + (y - my) * uy, v = -(x - mx) * uy + (y - my) * ux;
+      lo = Math.min(lo, u); hi = Math.max(hi, u); lo2 = Math.min(lo2, v); hi2 = Math.max(hi2, v);
+    }
+    const cu = (lo + hi) / 2, cv = (lo2 + hi2) / 2;
+    return { x: mx + cu * ux - cv * uy, y: my + cu * uy + cv * ux, len: hi - lo, thick: hi2 - lo2, angle: th * 180 / Math.PI };
+  }
+
+  // ---- colour from the picture ----
+  // Sample the backdrop right behind the entry and use one of its lighter tones for both ovals.
+  const FALLBACK = "#d4e5ff";
+  const pixels = {};          // src -> {w, h, data}
+  function imageData(src) {
+    if (pixels[src]) return Promise.resolve(pixels[src]);
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        const w = 400, h = Math.round(im.naturalHeight / im.naturalWidth * w);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const x = c.getContext("2d"); x.drawImage(im, 0, 0, w, h);
+        res(pixels[src] = { w, h, data: x.getImageData(0, 0, w, h).data });
+      };
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+  // Screen rectangle -> a tone from the backdrop under it (background-size: cover, centred).
+  function toneUnder(img, rect) {
+    const W = innerWidth, H = innerHeight;
+    const k = Math.max(W / img.w, H / img.h), ox = (W - img.w * k) / 2, oy = (H - img.h * k) / 2;
+    const x0 = Math.max(0, Math.floor((rect.left - ox) / k)), x1 = Math.min(img.w - 1, Math.ceil((rect.right - ox) / k));
+    const y0 = Math.max(0, Math.floor((rect.top - oy) / k)), y1 = Math.min(img.h - 1, Math.ceil((rect.bottom - oy) / k));
+    const px = [];
+    for (let y = y0; y <= y1; y += 2) for (let x = x0; x <= x1; x += 2) {
+      const i = (y * img.w + x) * 4, r = img.data[i], g = img.data[i + 1], b = img.data[i + 2];
+      px.push([0.2126 * r + 0.7152 * g + 0.0722 * b, r, g, b]);
+    }
+    if (!px.length) return null;
+    px.sort((p, q) => p[0] - q[0]);
+    // the lighter tones (75th to 95th percentile), so the red text reads on top
+    const part = px.slice(Math.floor(px.length * 0.75), Math.max(Math.floor(px.length * 0.95), Math.floor(px.length * 0.75) + 1));
+    const avg = i => Math.round(part.reduce((a, p) => a + p[i], 0) / part.length);
+    return `rgb(${avg(1)}, ${avg(2)}, ${avg(3)})`;
+  }
+  let tintTimer = 0;
+  function tint(delay = 0) {
+    clearTimeout(tintTimer);
+    tintTimer = setTimeout(async () => {
+      if (!entryBlob || !selected) return;
+      const word = order[+selected.dataset.i];
+      const src = IMAGES[word];
+      let colour = FALLBACK;
+      if (src) {
+        const img = await imageData(src);
+        const t = img && toneUnder(img, entryBlob.getBoundingClientRect());
+        if (t) colour = t;
+      }
+      if (entryBlob) entryBlob.style.fill = colour;
+      if (wordBlob) wordBlob.style.fill = colour;
+    }, delay);
   }
 
   // A path's box in drawing units, including its own nudge.
