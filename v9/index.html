@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How To Do Things With Computers</title>
+<!-- artifact:start -->
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@1&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400&display=swap">
+<!-- artifact:end -->
+<style>
+  :root {
+    --red: #eb3c00;
+    --black: #000;
+    --white: #fff;
+    --bg: #e5efff;          /* faint sky blue */
+    --font: "Satoshi", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --m: 32px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--black); font-family: var(--font); overflow: hidden; }
+
+  /* A verb's picture fills the whole site behind the drawing while that verb is picked. */
+  #backdrop {
+    position: fixed; inset: 0; background: var(--bg) center / cover no-repeat;
+    opacity: 0; transition: opacity .5s;
+  }
+  #backdrop.on { opacity: 1; }
+  #stage { position: fixed; inset: 0; touch-action: none; cursor: grab; }
+  #stage.dragging { cursor: grabbing; }
+  #stage svg { width: 100%; height: 100%; display: block; }
+  /* The verbs are single-line strokes. Each one has a wide invisible twin (.hit) under it to catch clicks. */
+  #stage path.hit { cursor: pointer; fill: none; stroke: transparent; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
+  #stage path.ink { fill: none; stroke: var(--black); pointer-events: none; transition: stroke .15s; }
+  #stage path.hit:hover + path.ink { stroke: #555; }
+  #stage path.hit.on + path.ink { stroke: var(--red); }
+
+  h1 { position: fixed; top: var(--m); left: var(--m); margin: 0; font-size: 18px; font-weight: 700; color: var(--red); pointer-events: none; }
+
+  #tools { position: fixed; left: var(--m); right: var(--m); bottom: var(--m); display: flex; align-items: center; gap: 6px; pointer-events: none; }
+  #tools > * { pointer-events: auto; }
+  #tools button {
+    font: 700 16px/1 var(--font); width: 36px; height: 36px; border: 1.5px solid var(--black);
+    background: var(--bg); color: var(--black); cursor: pointer; padding: 0; flex-shrink: 0;
+  }
+  #tools button:hover { background: var(--black); color: var(--bg); }
+  #tools #reset { width: auto; padding: 0 12px; font-size: 13px; }
+  /* Picture credit, beside Fit, only while a verb with a picture is picked. */
+  #credit {
+    align-self: center; margin: 0 0 0 10px; max-width: 36em;
+    font-size: 11px; line-height: 1.3; color: var(--bg); display: none;   /* same as the button fill */
+  }
+  #credit.on { display: block; }
+  #credit a { color: inherit; }
+
+  /* Definition and etymology, set on the canvas in the verbs' own face and size. */
+  /* Soft, hand-drawn-looking ovals behind the entry and the picked word. */
+  .blob { pointer-events: none; transition: fill .4s; }
+  #entry text { font-family: "Schibsted Grotesk", sans-serif; font-size: 13px; fill: var(--red); pointer-events: none; }
+
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; }
+
+  @media (max-width: 720px) {
+    :root { --m: 20px; }
+  }
+</style>
+</head>
+<body>
+<div id="backdrop" aria-hidden="true"></div>
+<div id="stage" aria-label="Verb lexicon, drag to pan, scroll or pinch to zoom"></div>
+<div id="loading">Loading…</div>
+<h1>How To Do Things With Computers</h1>
+<div id="tools">
+  <button id="zin" aria-label="Zoom in">+</button>
+  <button id="zout" aria-label="Zoom out">−</button>
+  <button id="reset">Fit</button>
+  <p id="credit"></p>
+</div>
+
+<script src="../data/website-text.js"></script>
+<script>
+(() => {
+  // Each word in the drawing carries its verb in data-w; entries come from the website text sheet.
+  const VERBS = window.WEBSITE_TEXT;
+  const byWord = new Map(VERBS.map(v => [v.word, v]));
+
+  const stage = document.getElementById("stage");
+  // Pictures for verbs, shown as the site background while the verb is picked.
+  // Only a few have one so far, as tests.
+  const IMAGES = {
+    boot: {
+      src: "img/boot.jpg",
+      credit: "Plate facing p. 89, <i>The Adventures of Baron Munchausen</i>, ill. A. Bichard, London, c. 1880–1900. King’s College, Cambridge, Rylands.C.BAR.",
+      link: "https://kcctreasures.com/2026/04/07/horses-in-fable-myth-story-and-legend/",
+    },
+    trash: {
+      src: "img/trash.jpg",
+      credit: "Arthur Rackham, “He raised his hammer with a mighty swing” (Þórr and Skrýmir), <i>The Land of Enchantment</i>, Cassell, 1907, p. 129. Public domain, via MyNDIR, University of Victoria.",
+      link: "https://hcmc.uvic.ca/~myndir/site/LndEnchMnt-1907-129-01.html",
+    },
+    annotate: {
+      src: "img/annotate.jpg",
+      credit: "Manicule with all five fingers marking a long passage. Berkeley, Bancroft Library, BANC MS UCB 085, 14th century. Via Erik Kwakkel, “Getting Personal in the Margin,” medievalbooks.nl.",
+      link: "https://medievalbooks.nl/2014/09/05/getting-personal-in-the-margin/",
+    },
+  };
+  const credit = document.getElementById("credit");
+  const backdrop = document.getElementById("backdrop");
+  function setBackdrop(word) {
+    const pic = IMAGES[word];
+    if (pic) {
+      backdrop.style.backgroundImage = `url("${pic.src}")`;
+      credit.innerHTML = pic.link ? `<a href="${pic.link}" target="_blank" rel="noopener">${pic.credit}</a>` : pic.credit;
+    }
+    backdrop.classList.toggle("on", !!pic);
+    credit.classList.toggle("on", !!pic);
+  }
+
+  const slug = w => w.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const stop = s => /[.!?]["'’”)]*$/.test(s.trim()) ? s.trim() : s.trim() + ".";   // a closing quote after the stop counts
+
+  let svg, art, home, view, selected = null, entry = null;
+  // Start view, in drawing units. The window fits this whole box, whatever its shape.
+  const START = { x: 150, y: 60, w: 760, h: 600 };
+
+  // The entry text is set in Schibsted Grotesk, the face the verbs are drawn in.
+  // Load it before anything is clicked, so the text never measures or shows in a fallback face.
+  const face = document.fonts.load('13px "Schibsted Grotesk"').catch(() => {});
+
+  Promise.all([fetch("gesture.svg").then(r => r.text()), face]).then(([text]) => {
+    stage.innerHTML = text;
+    svg = stage.querySelector("svg");
+    svg.removeAttribute("style");
+    svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+    document.getElementById("loading").remove();
+
+    // Crop to the drawing itself.
+    art = svg.querySelector("g");
+    // Give each stroked verb a visible copy (.ink) on top of its clickable path (.hit).
+    art.querySelectorAll("path[data-w]").forEach(p => {
+      const ink = p.cloneNode(false);
+      ink.removeAttribute("data-w"); ink.removeAttribute("data-i");
+      ink.classList.add("ink"); p.classList.add("hit");
+      p.after(ink);
+    });
+    // Feathered edge for the ovals.
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    defs.innerHTML = '<filter id="feather" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>';
+    svg.prepend(defs);
+    const bb = art.getBBox();
+    const pad = Math.max(bb.width, bb.height) * 0.04;
+    home = { x: bb.x - pad, y: bb.y - pad, w: bb.width + pad * 2, h: bb.height + pad * 2 };
+    // Open zoomed in on the upper-left loop of the gesture; Fit shows the whole drawing.
+    setView({ ...START });
+
+    const start = location.hash.slice(1);
+    if (start) {
+      const hit = [...svg.querySelectorAll("path[data-w]")].find(p => slug(p.dataset.w) === start);
+      if (hit) select(hit, false);
+    }
+  });
+
+  // ---- view box ----
+  function setView(v) {
+    view = v;
+    if (typeof tint === "function" && entry) tint(150);
+    svg.setAttribute("viewBox", `${v.x} ${v.y} ${v.w} ${v.h}`);
+  }
+  // Size of one screen pixel in drawing units, given preserveAspectRatio meet.
+  function scale() {
+    const r = stage.getBoundingClientRect();
+    return Math.max(view.w / r.width, view.h / r.height);
+  }
+  // Screen point -> drawing point.
+  function toArt(cx, cy) {
+    const r = stage.getBoundingClientRect(), s = scale();
+    return {
+      x: view.x + view.w / 2 + (cx - r.left - r.width / 2) * s,
+      y: view.y + view.h / 2 + (cy - r.top - r.height / 2) * s,
+    };
+  }
+  function zoomAt(cx, cy, k) {
+    const minW = home.w / 40, maxW = home.w * 3;
+    const w = Math.min(maxW, Math.max(minW, view.w / k));
+    k = view.w / w;
+    const p = toArt(cx, cy);
+    setView({
+      x: p.x - (p.x - view.x) / k,
+      y: p.y - (p.y - view.y) / k,
+      w: view.w / k,
+      h: view.h / k,
+    });
+  }
+  function animateTo(target, ms = 400) {
+    const from = { ...view }, t0 = performance.now();
+    const ease = t => 1 - Math.pow(1 - t, 3);
+    const step = now => {
+      const t = Math.min(1, (now - t0) / ms), e = ease(t);
+      setView({
+        x: from.x + (target.x - from.x) * e, y: from.y + (target.y - from.y) * e,
+        w: from.w + (target.w - from.w) * e, h: from.h + (target.h - from.h) * e,
+      });
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const center = () => { const r = stage.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+
+  stage.addEventListener("wheel", e => {
+    if (!svg) return;
+    e.preventDefault();
+    const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomAt(e.clientX, e.clientY, Math.exp(-d * (e.ctrlKey ? 0.01 : 0.0015)));
+  }, { passive: false });
+
+  // ---- pointer: drag to pan, two fingers to pinch, tap to pick ----
+  const pts = new Map();
+  let moved = 0, pinchDist = 0, downTarget = null;
+  stage.addEventListener("pointerdown", e => {
+    if (!svg) return;
+    stage.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { moved = 0; downTarget = e.target; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); moved = 99; }
+  });
+  stage.addEventListener("pointermove", e => {
+    const prev = pts.get(e.pointerId);
+    if (!prev) return;
+    const cur = { x: e.clientX, y: e.clientY };
+    if (pts.size === 1) {
+      const dx = cur.x - prev.x, dy = cur.y - prev.y;
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 4) stage.classList.add("dragging");
+      const s = scale();
+      setView({ ...view, x: view.x - dx * s, y: view.y - dy * s });
+    } else if (pts.size === 2) {
+      pts.set(e.pointerId, cur);
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const pmx = mx - (cur.x - prev.x) / 2, pmy = my - (cur.y - prev.y) / 2;
+      const s = scale();
+      setView({ ...view, x: view.x - (mx - pmx) * s, y: view.y - (my - pmy) * s });
+      if (pinchDist) zoomAt(mx, my, d / pinchDist);
+      pinchDist = d;
+      return;
+    }
+    pts.set(e.pointerId, cur);
+  });
+  const up = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size === 0) {
+      stage.classList.remove("dragging");
+      if (moved <= 4 && e.type === "pointerup") {
+        const path = downTarget && downTarget.closest && downTarget.closest("path[data-w]");
+        if (path) select(path, true); else close();
+      }
+    }
+    if (pts.size < 2) pinchDist = 0;
+  };
+  stage.addEventListener("pointerup", up);
+  stage.addEventListener("pointercancel", up);
+
+  document.getElementById("zin").onclick = () => zoomAt(...center(), 1.5);
+  document.getElementById("zout").onclick = () => zoomAt(...center(), 1 / 1.5);
+  document.getElementById("reset").onclick = () => animateTo({ ...home });
+  addEventListener("keydown", e => {
+    if (e.key === "Escape") close();
+    if (e.key === "+" || e.key === "=") zoomAt(...center(), 1.25);
+    if (e.key === "-") zoomAt(...center(), 0.8);
+    if (e.key === "0") animateTo({ ...home });
+  });
+
+  // ---- selection ----
+  function select(path, focus) {
+    if (!path) return;
+    if (selected) selected.classList.remove("on");
+    selected = path;
+    path.classList.add("on");
+    const word = path.dataset.w || "";
+    setBackdrop(word);
+    placeEntry(path, word);
+    history.replaceState(null, "", "#" + slug(word));
+    if (focus) showBoth(path); else showBoth(path, 0);
+    tint(focus ? 520 : 0);
+  }
+  function close() {
+    if (selected) selected.classList.remove("on");
+    selected = null;
+    if (entry) entry.remove();
+    entry = null;
+    if (wordBlob) wordBlob.remove();
+    wordBlob = null;
+    setBackdrop(null);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+
+  const SIZE = 13;          // a notch under the drawn verbs (cap height about 10.7 drawing units)
+  const LEAD = 16;          // line height
+  const WIDTH = 210;        // measure of the text block
+  const GAP = 14;           // space between the word and the text
+  const PAD = 10;           // extra room for the oval around the text
+
+  // Split text into lines that fit WIDTH, measured in the live SVG.
+  function wrap(textEl, str, x, y0) {
+    const lines = [];
+    let line = "", y = y0;
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+    textEl.append(t);
+    for (const w of str.split(/\s+/)) {
+      const test = line ? line + " " + w : w;
+      t.textContent = test;
+      if (t.getComputedTextLength() > WIDTH && line) { lines.push(line); line = w; }
+      else line = test;
+    }
+    if (line) lines.push(line);
+    t.remove();
+    for (const l of lines) {
+      const s = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+      s.setAttribute("x", x); s.setAttribute("y", y); s.textContent = l;
+      textEl.append(s); y += LEAD;
+    }
+    return y;
+  }
+
+  // Put the entry right next to the picked word, on whichever side covers the fewest other verbs.
+  function placeEntry(path, word) {
+    if (entry) entry.remove();
+    const v = byWord.get(word);
+    const def = v && v.definition ? stop(v.definition) : "No definition yet.";
+    const ety = v && (v.dateOrigin || v.origin)
+      ? [v.dateOrigin, v.origin].filter(Boolean).map(stop).join(" ")
+      : "No etymology yet.";
+
+    const NS = "http://www.w3.org/2000/svg";
+    entry = document.createElementNS(NS, "g");
+    entry.id = "entry";
+    const bg = document.createElementNS(NS, "path");
+    bg.setAttribute("class", "blob");
+    bg.setAttribute("filter", "url(#feather)");
+    const text = document.createElementNS(NS, "text");
+    entry.append(bg, text);
+    svg.append(entry);
+    let y = wrap(text, def, 0, SIZE);
+    y = wrap(text, ety, 0, y + LEAD * 0.6);
+    const tb = text.getBBox();
+    // An uneven oval a little wider than the text, so the words sit inside its solid middle.
+    // An ellipse through the text block's corners is 1.41x its half-size; a bit more covers the wobble.
+    const erx = tb.width * 0.74 + PAD, ery = tb.height * 0.74 + PAD;
+    const ecx = tb.x + tb.width / 2, ecy = tb.y + tb.height / 2;
+    bg.setAttribute("d", blob(ecx, ecy, erx, ery, 0, seedOf(word)));
+    entryBlob = bg;
+    // Place by the oval's own size (plus its feathered edge), so it never lands on the picked word.
+    const F = 12;
+    const bw = (erx + F) * 2, bh = (ery + F) * 2;
+    const ox = ecx - erx - F, oy = ecy - ery - F;
+
+    const W = wordBox(path);
+    const L = W.x, R = W.x + W.width, T = W.y, B = W.y + W.height;
+    const mx = (L + R) / 2, my = (T + B) / 2;
+    // Candidate corners for the block: right, left, below, above, then the four diagonals.
+    const spots = [
+      [R + GAP, my - bh / 2], [L - GAP - bw, my - bh / 2],
+      [mx - bw / 2, B + GAP], [mx - bw / 2, T - GAP - bh],
+      [R + GAP, T], [R + GAP, B - bh], [L - GAP - bw, T], [L - GAP - bw, B - bh],
+      [L, B + GAP], [R - bw, B + GAP], [L, T - GAP - bh], [R - bw, T - GAP - bh],
+    ];
+    const others = [...art.querySelectorAll("path[data-w]")].filter(p => p !== path).map(wordBox);
+    const cover = (x, y) => others.reduce((sum, o) => {
+      const w = Math.min(x + bw, o.x + o.width) - Math.max(x, o.x);
+      const h = Math.min(y + bh, o.y + o.height) - Math.max(y, o.y);
+      return w > 0 && h > 0 ? sum + w * h : sum;
+    }, 0);
+    let best = spots[0], score = Infinity;
+    spots.forEach(([x, y], k) => {
+      const c = cover(x, y) * (1 + k * 0.02);   // small tie-break toward the first, most natural spots
+      if (c < score) { score = c; best = [x, y]; }
+    });
+    entry.setAttribute("transform", `translate(${best[0] - ox} ${best[1] - oy})`);
+
+    // A smaller oval of the same colour under the picked word itself, turned to follow it.
+    if (wordBlob) wordBlob.remove();
+    const a = axis(path);
+    wordBlob = document.createElementNS(NS, "path");
+    wordBlob.setAttribute("class", "blob");
+    wordBlob.setAttribute("filter", "url(#feather)");
+    wordBlob.setAttribute("d", blob(a.x, a.y, a.len / 2 + 20, a.thick / 2 + 18, a.angle, seedOf(word) + 7));
+    svg.insertBefore(wordBlob, art);
+  }
+
+  let entryBlob = null, wordBlob = null;
+
+  // ---- ovals ----
+  const seedOf = w => [...w].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  function rand(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+
+  // A closed, slightly lumpy oval through 10 points, smoothed into curves.
+  function blob(cx, cy, rx, ry, angle, seed) {
+    const r = rand(seed), n = 10, pts = [];
+    const turn = angle * Math.PI / 180, c = Math.cos(turn), s = Math.sin(turn);
+    const phase = r() * Math.PI * 2;
+    for (let k = 0; k < n; k++) {
+      const t = phase + k / n * Math.PI * 2;
+      const wob = 0.86 + r() * 0.24;
+      const x = Math.cos(t) * rx * wob, y = Math.sin(t) * ry * wob;
+      pts.push([cx + x * c - y * s, cy + x * s + y * c]);
+    }
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let k = 0; k < n; k++) {
+      const p0 = pts[(k - 1 + n) % n], p1 = pts[k], p2 = pts[(k + 1) % n], p3 = pts[(k + 2) % n];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    return d + "Z";
+  }
+
+  // Centre, direction and size of a word, from points along its outline.
+  function axis(path) {
+    const m = (path.getAttribute("transform") || "").match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+    const dx = m ? +m[1] : 0, dy = m ? +m[2] : 0;
+    const L = path.getTotalLength(), pts = [];
+    for (let t = 0; t < L; t += L / 300) { const q = path.getPointAtLength(t); pts.push([q.x + dx, q.y + dy]); }
+    const n = pts.length, mx = pts.reduce((a, q) => a + q[0], 0) / n, my = pts.reduce((a, q) => a + q[1], 0) / n;
+    let a = 0, b = 0, c = 0;
+    for (const [x, y] of pts) { a += (x - mx) ** 2; b += (x - mx) * (y - my); c += (y - my) ** 2; }
+    const th = 0.5 * Math.atan2(2 * b, a - c), ux = Math.cos(th), uy = Math.sin(th);
+    let lo = 1e9, hi = -1e9, lo2 = 1e9, hi2 = -1e9;
+    for (const [x, y] of pts) {
+      const u = (x - mx) * ux + (y - my) * uy, v = -(x - mx) * uy + (y - my) * ux;
+      lo = Math.min(lo, u); hi = Math.max(hi, u); lo2 = Math.min(lo2, v); hi2 = Math.max(hi2, v);
+    }
+    const cu = (lo + hi) / 2, cv = (lo2 + hi2) / 2;
+    return { x: mx + cu * ux - cv * uy, y: my + cu * uy + cv * ux, len: hi - lo, thick: hi2 - lo2, angle: th * 180 / Math.PI };
+  }
+
+  // ---- colour from the picture ----
+  // Sample the backdrop right behind the entry and use one of its lighter tones for both ovals.
+  const FALLBACK = "#d4e5ff";
+  const pixels = {};          // src -> {w, h, data}
+  function imageData(src) {
+    if (pixels[src]) return Promise.resolve(pixels[src]);
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        const w = 400, h = Math.round(im.naturalHeight / im.naturalWidth * w);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const x = c.getContext("2d"); x.drawImage(im, 0, 0, w, h);
+        res(pixels[src] = { w, h, data: x.getImageData(0, 0, w, h).data });
+      };
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+  // Screen rectangle -> a tone from the backdrop under it (background-size: cover, centred).
+  function toneUnder(img, rect) {
+    const W = innerWidth, H = innerHeight;
+    const k = Math.max(W / img.w, H / img.h), ox = (W - img.w * k) / 2, oy = (H - img.h * k) / 2;
+    const x0 = Math.max(0, Math.floor((rect.left - ox) / k)), x1 = Math.min(img.w - 1, Math.ceil((rect.right - ox) / k));
+    const y0 = Math.max(0, Math.floor((rect.top - oy) / k)), y1 = Math.min(img.h - 1, Math.ceil((rect.bottom - oy) / k));
+    const px = [];
+    for (let y = y0; y <= y1; y += 2) for (let x = x0; x <= x1; x += 2) {
+      const i = (y * img.w + x) * 4, r = img.data[i], g = img.data[i + 1], b = img.data[i + 2];
+      px.push([0.2126 * r + 0.7152 * g + 0.0722 * b, r, g, b]);
+    }
+    if (!px.length) return null;
+    px.sort((p, q) => p[0] - q[0]);
+    // the lighter tones (75th to 95th percentile), so the red text reads on top
+    const part = px.slice(Math.floor(px.length * 0.75), Math.max(Math.floor(px.length * 0.95), Math.floor(px.length * 0.75) + 1));
+    const avg = i => Math.round(part.reduce((a, p) => a + p[i], 0) / part.length);
+    return `rgb(${avg(1)}, ${avg(2)}, ${avg(3)})`;
+  }
+  let tintTimer = 0;
+  function tint(delay = 0) {
+    clearTimeout(tintTimer);
+    tintTimer = setTimeout(async () => {
+      if (!entryBlob || !selected) return;
+      const word = selected.dataset.w;
+      const pic = IMAGES[word];
+      let colour = FALLBACK;
+      if (pic) {
+        const img = await imageData(pic.src);
+        const t = img && toneUnder(img, entryBlob.getBoundingClientRect());
+        if (t) colour = t;
+      }
+      if (entryBlob) entryBlob.style.fill = colour;
+      if (wordBlob) wordBlob.style.fill = colour;
+    }, delay);
+  }
+
+  // A path's box in drawing units, including its own nudge.
+  function wordBox(path) {
+    const b = path.getBBox(), m = (path.getAttribute("transform") || "").match(/translate\(([-\d.]+)[ ,]+([-\d.]+)\)/);
+    return m ? { x: b.x + +m[1], y: b.y + +m[2], width: b.width, height: b.height } : b;
+  }
+
+  // Frame the picked word and its entry together.
+  function showBoth(path, ms = 500) {
+    const W = wordBox(path), E = entry.getBBox();
+    const t = entry.transform.baseVal.consolidate().matrix;
+    const ex = E.x + t.e, ey = E.y + t.f;
+    const x0 = Math.min(W.x, ex), y0 = Math.min(W.y, ey);
+    const x1 = Math.max(W.x + W.width, ex + E.width), y1 = Math.max(W.y + W.height, ey + E.height);
+    const pad = 40;
+    const target = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+    // never zoom in past the current level just to frame it
+    if (target.w < view.w && target.h < view.h) {
+      const cx = target.x + target.w / 2, cy = target.y + target.h / 2;
+      target.w = view.w; target.h = view.h; target.x = cx - view.w / 2; target.y = cy - view.h / 2;
+    }
+    if (ms) animateTo(target, ms); else setView(target);
+  }
+})();
+</script>
+</body>
+</html>
